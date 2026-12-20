@@ -1,0 +1,141 @@
+/* ── Minimal Cloud · 极简云控 ────────────────────────────────────────────────
+   Final, palette-scoped layer. Only html[data-palette="cloud"] is affected;
+   the seven official palette families keep their existing appearance.
+   Direction: airy light rail, crisp white surfaces, slate ink, cloud-blue accent,
+   no ambient orbs, no colored glows and no hard-coded indigo/plum leftovers. */
+
+/* Shell + light translucent navigation rail */
+html[data-palette="cloud"] .app-frame { background: var(--bg); background-image: none; }
+html[data-palette="cloud"] .side-rail {
+  background: var(--sidebar-bg);
+  background-image: none;
+  border-right: 1px solid var(--sidebar-line);
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(18px) saturate(1.06);
+  backdrop-filter: blur(18px) saturate(1.06);
+}
+html[data-palette="cloud"][data-theme="light"] .side-rail {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .96) 0%, rgba(247, 250, 255, .86) 100%);
+  border-right-color: #e6ecf4;
+}
+html[data-palette="cloud"][data-theme="dark"] .side-rail { background: rgba(15, 22, 35, .94); }
+html[data-palette="cloud"] .rail-brand { margin-bottom: 23px; }
+html[data-palette="cloud"] .rail-brand .brand-mark,
+html[data-palette="cloud"] .brand-mark {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+  border-radius: 11px;
+}
+html[data-palette="cloud"] .rail-brand strong { color: var(--sidebar-strong); font-weight: 740; }
+html[data-palette="cloud"] .rail-brand small { color: var(--sidebar-muted); letter-spacing: .2em; }
+html[data-palette="cloud"] .rail-label {
+  padding: 15px 12px 6px;
+  color: var(--sidebar-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .13em;
+}
+html[data-palette="cloud"] .rail-label:first-child { padding-top: 4px; }
+html[data-palette="cloud"] .rail-nav { gap: 3px; }
+html[data-palette="cloud"] .rail-item {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--sidebar-text);
+  transition: background .15s ease, color .15s ease;
+}
+html[data-palette="cloud"] .rail-item:hover { background: var(--sidebar-hover); color: var(--sidebar-strong); }
+html[data-palette="cloud"] .rail-item.active {
+  background: var(--sidebar-active-bg);
+  color: var(--sidebar-active-ink);
+  box-shadow: none;
+  font-weight: 650;
+}
+html[data-palette="cloud"] .rail-item.active::before {
+  left: 0;
+  top: 11px;
+  bottom: 11px;
+  width: 3px;
+  border-radius: 99px;
+  background: var(--sidebar-active-icon);
+  box-shadow: none;
+}
+html[data-palette="cloud"] .rail-item.active svg { color: var(--sidebar-active-icon); }
+html[data-palette="cloud"] .rail-live { background: var(--good); box-shadow: none; }
+html[data-palette="cloud"] .rail-status {
+  padding: 11px 12px 10px;
+  border: 1px solid var(--sidebar-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  box-shadow: none;
+}
+html[data-palette="cloud"][data-theme="light"] .rail-status { background: rgba(248, 250, 252, .78); }
+html[data-palette="cloud"] .rail-status-top b { color: var(--sidebar-strong); }
+html[data-palette="cloud"] .rail-status-top span:last-child { color: var(--good); }
+html[data-palette="cloud"] .rail-status .dot.good { background: var(--good); box-shadow: none; }
+html[data-palette="cloud"] .rail-status-info { color: var(--sidebar-muted); }
+html[data-palette="cloud"] .rail-logout { color: var(--sidebar-text); border-radius: 9px; }
+html[data-palette="cloud"] .rail-logout:hover { background: var(--sidebar-hover); color: var(--sidebar-strong); }
+html[data-palette="cloud"] .dot.pulse { animation: none; box-shadow: none; }
+
+/* Crisp overview status band: flat white (or slate in dark), no orb, no glow */
+html[data-palette="cloud"] .hero-v2 {
+  background: var(--hero-bg);
+  color: var(--text);
+  border-color: var(--line);
+  box-shadow: none;
+}
+html[data-palette="cloud"] .hero-orb { display: none; }
+html[data-palette="cloud"] .hero-eyebrow { color: var(--accent); }
+html[data-palette="cloud"][data-theme="dark"] .hero-eyebrow { color: #93c5fd; }
+html[data-palette="cloud"] .hero-ping { background: var(--good); box-shadow: none; animation: none; }
+html[data-palette="cloud"] .hero-ping.off { background: var(--bad); }
+html[data-palette="cloud"] .hero-title-row h2 { color: var(--text); }
+html[data-palette="cloud"] .hero-version { border-color: var(--line); background: var(--surface-2); color: var(--text-2); }
+html[data-palette="cloud"] .hero-sub { color: var(--hero-muted); }
+html[data-palette="cloud"] .hero-chips span { border-color: var(--line); background: var(--surface-2); color: var(--text-2); box-shadow: none; }
+html[data-palette="cloud"] .hero-mini { border-left-color: var(--line); }
+html[data-palette="cloud"] .hero-mini span { color: var(--muted); }
+html[data-palette="cloud"] .hero-mini strong { color: var(--text); }
+html[data-palette="cloud"] .hero-btn { border-color: var(--line); background: var(--surface); color: var(--text-2); box-shadow: none; }
+html[data-palette="cloud"] .hero-btn:hover { border-color: var(--line-strong); background: var(--surface-2); color: var(--text); }
+html[data-palette="cloud"] .hero-btn.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+html[data-palette="cloud"] .hero-btn.primary:hover { border-color: color-mix(in srgb, var(--accent) 86%, var(--text)); background: color-mix(in srgb, var(--accent) 86%, var(--text)); color: var(--accent-ink); }
+
+/* Overview surfaces: hairline borders and low-contrast shadows only */
+html[data-palette="cloud"] .panel { box-shadow: var(--shadow-xs); }
+html[data-palette="cloud"] .overview-reimagined .kpi-card { transition: border-color .16s ease, box-shadow .16s ease; }
+html[data-palette="cloud"] .overview-reimagined .kpi-card:hover { border-color: color-mix(in srgb, var(--accent) 23%, var(--line)); box-shadow: var(--shadow-sm); }
+html[data-palette="cloud"] .ledger-only .ledger-zone { background: var(--surface); }
+html[data-palette="cloud"] .traffic-workbench-grid { border-color: var(--line-soft); }
+html[data-palette="cloud"] .ledger-card { background: linear-gradient(152deg, color-mix(in srgb, var(--card-color) 6%, var(--surface)), var(--surface) 58%); }
+html[data-palette="cloud"] .ledger-card:hover { box-shadow: var(--shadow-sm); }
+
+/* Toasts follow the clean surface system instead of the old plum card */
+html[data-palette="cloud"] .toast-item { border-color: var(--line); background: var(--surface); color: var(--text); box-shadow: var(--shadow-md); }
+html[data-palette="cloud"] .toast-item > svg { color: var(--accent); }
+
+/* Sign-in screen also belongs to Minimal Cloud; the default no longer opens on a plum canvas */
+html[data-palette="cloud"] .login-page { background: var(--bg); color: var(--text); }
+html[data-palette="cloud"] .login-ambient { display: none; }
+html[data-palette="cloud"] .login-brand strong { color: var(--text); }
+html[data-palette="cloud"] .login-brand small { color: var(--muted); }
+html[data-palette="cloud"] .login-kicker { border-color: color-mix(in srgb, var(--accent) 22%, var(--line)); background: var(--accent-soft); color: var(--accent); }
+html[data-palette="cloud"] .login-copy h1 { color: var(--text); }
+html[data-palette="cloud"] .login-copy h1 em { background: none; color: var(--accent); -webkit-text-fill-color: var(--accent); }
+html[data-palette="cloud"] .login-copy p { color: var(--muted); }
+html[data-palette="cloud"] .login-features > div { border-color: var(--line); background: color-mix(in srgb, var(--surface) 72%, transparent); }
+html[data-palette="cloud"] .login-features > div > span { background: var(--accent-soft); color: var(--accent); }
+html[data-palette="cloud"] .login-features b { color: var(--text); }
+html[data-palette="cloud"] .login-features small { color: var(--muted); }
+html[data-palette="cloud"] .login-footnote { color: var(--muted); }
+html[data-palette="cloud"] .login-box { border: 1px solid var(--line); background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+html[data-palette="cloud"] .login-box h2 { color: var(--text); }
+html[data-palette="cloud"] .login-box-head p,
+html[data-palette="cloud"] .login-box-foot,
+html[data-palette="cloud"] .login-box-foot code { color: var(--muted); }
+html[data-palette="cloud"] .login-box .field .label { color: var(--text-2); }
+html[data-palette="cloud"] .login-box .input { color: var(--text); background: var(--surface-2); border-color: var(--line); }
+html[data-palette="cloud"] .login-box .input::placeholder { color: var(--faint); }
+html[data-palette="cloud"] .login-box-foot { border-top-color: var(--line-soft); }

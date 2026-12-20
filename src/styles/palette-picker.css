@@ -17,16 +17,29 @@
 .palette-choice-copy b { color:var(--text); font-size:11.5px; font-weight:680; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .palette-choice-copy small { color:var(--muted); font-size:9.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .palette-picked { display:grid; place-items:center; width:16px; height:16px; flex:0 0 16px; border-radius:50%; background:var(--accent); color:var(--accent-ink); }
-/* Theme previews follow the selected official palette instead of carrying old hard-coded indigo. */
-.theme-preview.light { background:var(--bg); border-color:var(--line); }
-.theme-preview.light i:first-child { background:var(--sidebar-bg); }
-.theme-preview.light i:nth-child(2), .theme-preview.light i:nth-child(3) { background:var(--surface); border:1px solid var(--line); border-bottom:0; }
-.theme-preview.dark { background:var(--bg); border-color:var(--line); }
-.theme-preview.dark i:first-child { background:var(--sidebar-bg); }
-.theme-preview.dark i:nth-child(2), .theme-preview.dark i:nth-child(3) { background:var(--surface); border:1px solid var(--line); border-bottom:0; }
-.theme-preview.system { background:linear-gradient(105deg,var(--surface) 49.7%,var(--sidebar-bg) 50.3%); border-color:var(--line); }
-.theme-preview.system i:first-child { background:var(--sidebar-bg); }
-.theme-preview.system i:nth-child(2), .theme-preview.system i:nth-child(3) { background:var(--surface); border:1px solid var(--line); border-bottom:0; }
+/* Mode previews are legible miniatures in every palette: light stays light, dark stays dark, system splits both.
+   The active palette accent is used for each miniature's top rail, so the preview never collapses into blank boxes. */
+.theme-preview.light { background:#edf3fb; border-color:#cbd8e8; box-shadow:inset 0 1px 0 rgba(255,255,255,.8); }
+.theme-preview.light i:first-child { background:linear-gradient(180deg,#fff,#eff6ff); border-right:1px solid #cbd8e8; box-shadow:inset 3px 0 0 var(--accent); }
+.theme-preview.light i:nth-child(2), .theme-preview.light i:nth-child(3) { background:#fff; border:1px solid #cbd8e8; border-bottom:0; box-shadow:inset 0 3px 0 color-mix(in srgb,var(--accent) 58%,#fff); }
+.theme-preview.dark { background:#0c1320; border-color:#334155; }
+.theme-preview.dark i:first-child { background:linear-gradient(180deg,#131d2e,#0f172a); border-right:1px solid #2a374a; box-shadow:inset 3px 0 0 var(--accent); }
+.theme-preview.dark i:nth-child(2), .theme-preview.dark i:nth-child(3) { background:#1c293b; border:1px solid #33465f; border-bottom:0; box-shadow:inset 0 3px 0 var(--accent); }
+.theme-preview.system { background:linear-gradient(90deg,#edf3fb 0 50%,#0c1320 50% 100%); border-color:#aebfd4; }
+.theme-preview.system i:first-child { background:linear-gradient(180deg,var(--accent),color-mix(in srgb,var(--accent) 66%,#0f172a)); }
+.theme-preview.system i:nth-child(2) { background:#fff; border:1px solid #cbd8e8; border-bottom:0; box-shadow:inset 0 3px 0 color-mix(in srgb,var(--accent) 58%,#fff); }
+.theme-preview.system i:nth-child(3) { background:#1c293b; border:1px solid #33465f; border-bottom:0; box-shadow:inset 0 3px 0 var(--accent); }
 .theme-check { color:var(--accent-ink); }
 @media (max-width:1050px) { .palette-picker { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:720px) { .palette-picker { grid-template-columns:repeat(2,minmax(0,1fr)); } .palette-picker-head { align-items:flex-start; flex-direction:column; gap:2px; } }
+
+/* Cloud is the default choice: clearer names, descriptions and a light airy preview. */
+.palette-picker-head small { font-size: 11px; }
+.palette-choice { padding: 8px 9px; gap: 9px; border-radius: 12px; }
+.palette-choice-copy b { display: flex; align-items: center; gap: 5px; font-size: 12.5px; }
+.palette-choice-copy small { font-size: 10.5px; }
+.palette-choice.is-default { border-color: color-mix(in srgb, var(--accent) 26%, var(--line)); }
+.palette-choice[data-palette="cloud"].selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+.palette-default { display: inline-flex; align-items: center; height: 15px; padding: 0 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 8.5px; font-style: normal; font-weight: 720; letter-spacing: .04em; white-space: nowrap; }
+.palette-swatch[data-palette-preview="cloud"] { border-color: #dbe5f1; box-shadow: 0 2px 5px -3px rgba(37, 99, 235, .3); }
+.palette-swatch[data-palette-preview="cloud"] i:first-child { box-shadow: 1px 0 0 #e8eef6; }

@@ -122,6 +122,10 @@ try {
   await until('memory card populated', async () => (await text('.kpi-grid')).includes('MB'));
   await clearToasts();
   await sleep(700);
+  const cloudShell = await evaluate(`(() => { const rail = getComputedStyle(document.querySelector('.side-rail')); const hero = getComputedStyle(document.querySelector('.hero-v2')); const orb = document.querySelector('.hero-orb'); return { palette: document.documentElement.dataset.palette, bg: getComputedStyle(document.body).backgroundColor, railBg: rail.backgroundImage, railBlur: rail.backdropFilter, railShadow: rail.boxShadow, heroShadow: hero.boxShadow, heroBg: hero.backgroundColor, heroImg: hero.backgroundImage, orbHidden: !orb || getComputedStyle(orb).display === 'none', legacyGlow: !!document.querySelector('.rail-glow') } })()`);
+  assert(cloudShell.palette === 'cloud' && cloudShell.bg === 'rgb(245, 247, 250)', `Minimal Cloud is the first-run default with a crisp cloud-gray canvas (${JSON.stringify(cloudShell)})`);
+  assert(cloudShell.railBg.includes('rgba(255, 255, 255') && cloudShell.railBlur.includes('blur(18px)') && cloudShell.railShadow === 'none', `light sidebar is translucent white glass with a hairline and no glow (${JSON.stringify(cloudShell)})`);
+  assert(cloudShell.heroShadow === 'none' && cloudShell.heroImg === 'none' && cloudShell.heroBg === 'rgb(255, 255, 255)' && cloudShell.orbHidden && !cloudShell.legacyGlow, 'Minimal Cloud overview uses a flat white status band with no orb, glow or legacy rail element');
   assert((await evaluate(`document.querySelectorAll('.kpi-card').length`)) === 4, 'overview uses four prioritized KPI tiles instead of eight equal cards');
   assert((await text('.hero-chips')).includes('已运行'), 'hero shows meaningful runtime information');
   await until('cumulative destination ledger rendered', async () => (await text('.traffic-workbench')).includes('累计流量') && (await text('.traffic-workbench')).includes('GB'), 10000);
@@ -194,14 +198,22 @@ try {
   await until('settings general loaded', () => visible('.appearance-panel'));
   assert((await evaluate(`document.querySelectorAll('.theme-card').length`)) === 3, 'settings offers system, light and dark appearance modes');
   assert(!(await evaluate(`!!document.querySelector('.adapter-settings-card')`)), 'adapter settings are removed together with the network module');
-  assert((await evaluate(`document.querySelectorAll('.palette-choice').length`)) === 7, 'settings offers seven official doona-inspired palette families');
-  const paletteExpect = [['rose-pine', '#286983'], ['catppuccin', '#1e66f5'], ['nord', '#5e81ac'], ['arco', '#165dff'], ['semi', '#0064fa'], ['antd', '#1677ff'], ['kary', '#3778b7']];
+  assert((await evaluate(`document.querySelectorAll('.palette-choice').length`)) === 8, 'settings offers Minimal Cloud plus seven official doona-inspired palette families');
+  assert((await evaluate(`document.documentElement.dataset.palette`)) === 'cloud', 'fresh sessions default to the Minimal Cloud palette');
+  assert(await evaluate(`document.querySelector('.palette-choice[data-palette="cloud"] b').textContent.includes('默认')`), 'Minimal Cloud is explicitly marked as the default choice');
+  const modePreviews = await evaluate(`(() => { const out = {}; for (const mode of ['system','light','dark']) { const el = document.querySelector('.theme-preview.' + mode); out[mode] = { bg: getComputedStyle(el).backgroundColor, img: getComputedStyle(el).backgroundImage, children: Array.from(el.children).map(i => getComputedStyle(i).backgroundImage === 'none' ? getComputedStyle(i).backgroundColor : getComputedStyle(i).backgroundImage) }; } return out })()`);
+  assert(modePreviews.light.bg === 'rgb(237, 243, 251)' && modePreviews.dark.bg === 'rgb(12, 19, 32)' && modePreviews.system.img.includes('linear-gradient') && modePreviews.light.children.every(Boolean) && modePreviews.dark.children.every(Boolean), `appearance previews render distinct light/dark/system miniatures instead of blank boxes (${JSON.stringify(modePreviews)})`);
+  const paletteExpect = [['cloud', '#2563eb'], ['rose-pine', '#286983'], ['catppuccin', '#1e66f5'], ['nord', '#5e81ac'], ['arco', '#165dff'], ['semi', '#0064fa'], ['antd', '#1677ff'], ['kary', '#3778b7']];
   for (let i = 0; i < paletteExpect.length; i += 1) {
     await evaluate(`document.querySelectorAll('.palette-choice')[${i}].click()`); await sleep(140);
     const applied = await evaluate(`({ id: document.documentElement.dataset.palette, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase() })`);
     assert(applied.id === paletteExpect[i][0] && applied.accent === paletteExpect[i][1], `palette ${paletteExpect[i][0]} applies its own official accent (${JSON.stringify(applied)})`);
     if (applied.id === 'nord') await screenshot('09p-settings-nord-light.png');
     if (applied.id === 'catppuccin') await screenshot('09q-settings-catppuccin-light.png');
+    if (applied.id === 'cloud') {
+      const cloudTokens = await evaluate(`(() => { const cs = getComputedStyle(document.documentElement); return { accent: cs.getPropertyValue('--accent').trim().toLowerCase(), teal: cs.getPropertyValue('--chart-5').trim().toLowerCase(), bg: cs.getPropertyValue('--bg').trim().toLowerCase(), muted: cs.getPropertyValue('--muted').trim().toLowerCase() } })()`);
+      assert(cloudTokens.accent === '#2563eb' && cloudTokens.teal === '#0d9488' && cloudTokens.bg === '#f5f7fa' && cloudTokens.muted === '#64748b', `Minimal Cloud applies crisp slate/blue tokens without indigo chart accent (${JSON.stringify(cloudTokens)})`);
+    }
   }
   await evaluate(`document.querySelectorAll('.palette-choice')[0].click()`); await sleep(140);
   await sleep(250); await screenshot('09-settings-general-light.png');
@@ -222,7 +234,7 @@ try {
 
   // Mobile layout in light mode.
   await evaluate(`document.querySelector('.rail-item[data-nav="settings"]').click()`); await sleep(250);
-  await evaluate(`document.querySelectorAll('.palette-choice')[2].click()`); await sleep(180);
+  await evaluate(`document.querySelector('.palette-choice[data-palette="nord"]').click()`); await sleep(180);
   const darkNord = await evaluate(`({ id: document.documentElement.dataset.palette, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase(), bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase() })`);
   assert(darkNord.id === 'nord' && darkNord.accent === '#81a1c1' && darkNord.bg === '#2e3440', `dark Nord palette applies official dark tokens (${JSON.stringify(darkNord)})`);
   await evaluate(`location.hash = '#/overview'`); await until('dark Nord overview rendered', async () => (await text('.hero-title-row h2')) === '运行中'); await sleep(400); await screenshot('10b-overview-nord-dark.png');

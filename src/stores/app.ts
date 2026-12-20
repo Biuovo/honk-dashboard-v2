@@ -4,13 +4,14 @@ import { api, ApiError, getToken, setToken, THEME_KEY } from '../api/client'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
 export const PALETTES = [
-  { id: 'rose-pine', label: 'Rosé Pine', light: 'Dawn', dark: 'Moon' },
-  { id: 'catppuccin', label: 'Catppuccin', light: 'Latte', dark: 'Mocha' },
-  { id: 'nord', label: 'Nord', light: 'Snow Storm', dark: 'Polar Night' },
-  { id: 'arco', label: 'Arco Design', light: 'Light', dark: 'Dark' },
-  { id: 'semi', label: 'Semi Design', light: 'Light', dark: 'Dark' },
-  { id: 'antd', label: 'Ant Design', light: 'Light', dark: 'Dark' },
-  { id: 'kary', label: 'Kary', light: 'Light', dark: 'Dark' },
+  { id: 'cloud', label: '极简云控', desc: '通透蓝白 · 原创默认', light: 'Cloud Light', dark: 'Cloud Dark' },
+  { id: 'rose-pine', label: 'Rosé Pine', desc: '暖纸色 · 柔和低饱和', light: 'Dawn', dark: 'Moon' },
+  { id: 'catppuccin', label: 'Catppuccin', desc: '粉彩 · 个性鲜明', light: 'Latte', dark: 'Mocha' },
+  { id: 'nord', label: 'Nord', desc: '极地蓝灰 · 冷静', light: 'Snow Storm', dark: 'Polar Night' },
+  { id: 'arco', label: 'Arco Design', desc: '明快 · 企业蓝', light: 'Light', dark: 'Dark' },
+  { id: 'semi', label: 'Semi Design', desc: '中性 · 高效实用', light: 'Light', dark: 'Dark' },
+  { id: 'antd', label: 'Ant Design', desc: '经典 · 科技蓝', light: 'Light', dark: 'Dark' },
+  { id: 'kary', label: 'Kary', desc: '清新 · 青蓝', light: 'Light', dark: 'Dark' },
 ] as const
 export type PaletteId = typeof PALETTES[number]['id']
 export type ToastKind = 'ok' | 'error' | 'info'
@@ -25,8 +26,9 @@ function initialTheme(): ThemeMode {
   } catch { return 'system' }
 }
 const PALETTE_KEY = 'honkDash.palette.v1'
+export const DEFAULT_PALETTE: PaletteId = 'cloud'
 function initialPalette(): PaletteId {
-  try { const saved = localStorage.getItem(PALETTE_KEY); return PALETTES.some(p => p.id === saved) ? saved as PaletteId : 'rose-pine' } catch { return 'rose-pine' }
+  try { const saved = localStorage.getItem(PALETTE_KEY); return PALETTES.some(p => p.id === saved) ? saved as PaletteId : DEFAULT_PALETTE } catch { return DEFAULT_PALETTE }
 }
 
 export const useAppStore = defineStore('app', () => {
@@ -61,7 +63,7 @@ export const useAppStore = defineStore('app', () => {
     root.dataset.palette = palette.value
     root.style.colorScheme = resolvedTheme.value
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) { const bg = getComputedStyle(root).getPropertyValue('--bg').trim(); meta.setAttribute('content', bg || (resolvedTheme.value === 'dark' ? '#191724' : '#faf4ed')) }
+    if (meta) { const bg = getComputedStyle(root).getPropertyValue('--bg').trim(); meta.setAttribute('content', bg || (resolvedTheme.value === 'dark' ? '#0b0f17' : '#f5f7fa')) }
   }
 
   function setTheme(mode: ThemeMode) {

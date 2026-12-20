@@ -38,7 +38,6 @@ async function logout() {
 <template>
   <div class="app-frame">
     <aside class="side-rail">
-      <div class="rail-glow"></div>
       <RouterLink to="/overview" class="rail-brand">
         <span class="brand-mark"><Activity :size="22" :stroke-width="2.4" /></span>
         <span><strong>Honk</strong><small>DASHBOARD</small></span>

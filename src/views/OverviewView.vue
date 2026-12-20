@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { Activity, ArrowDown, ArrowRight, ArrowUp, Cpu, ExternalLink, Info, LoaderCircle, MemoryStick, Network, RefreshCw, ServerCog, ShieldCheck, Waypoints, Wifi, X } from 'lucide-vue-next'
-import { api, apiGet, errorText } from '../api/client'
+import { Activity, ArrowDown, ArrowRight, ArrowUp, Cpu, MemoryStick, Network, RefreshCw, ServerCog, Waypoints, Wifi } from 'lucide-vue-next'
+import { apiGet, errorText } from '../api/client'
 import { useAppStore } from '../stores/app'
 import { formatBytes, formatClock, formatDate, formatDuration, formatMs, formatRate, num, numOrNull, percent } from '../utils/format'
 import Sparkline from '../components/Sparkline.vue'
 import DonutChart from '../components/DonutChart.vue'
-import RingMeter from '../components/RingMeter.vue'
 
 const store = useAppStore()
 const runtime = ref<any>(null)
@@ -15,8 +14,6 @@ const memory = ref<any>(null)
 const memorySamples = ref<any[]>([])
 const outboundRows = ref<any[]>([])
 const nodes = ref<any[]>([])
-const connections = ref<any[]>([])
-const entityNames = ref<Record<string, string>>({})
 const loading = ref(true)
 const errors = ref<string[]>([])
 const updatedAt = ref(0)
@@ -29,48 +26,6 @@ const outboundSince = ref<string | null>(null)
 const outboundLastAt = ref(0)
 const ledgerScroller = ref<HTMLElement | null>(null)
 function wheelLedger(event: WheelEvent) { const el = ledgerScroller.value; if (!el) return; const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX; if (!delta) return; event.preventDefault(); el.scrollLeft += delta }
-const serviceDefs = [
-  // Domestic group
-  { key: 'wechat', name: '微信', domain: 'weixin.qq.com', domains: ['weixin.qq.com', 'wechat.com', 'qq.com'], region: 'domestic', icon: 'wechat', tone: 'good' },
-  { key: 'bilibili', name: '哔哩哔哩', domain: 'bilibili.com', domains: ['bilibili.com', 'bilivideo.com'], region: 'domestic', icon: 'bilibili', tone: 'foam' },
-  { key: 'douyin', name: '抖音', domain: 'douyin.com', domains: ['douyin.com', 'douyinvod.com'], region: 'domestic', icon: 'douyin', tone: 'rose' },
-  { key: 'taobao', name: '淘宝', domain: 'taobao.com', domains: ['taobao.com', 'tbcdn.cn'], region: 'domestic', icon: 'taobao', tone: 'gold' },
-  { key: 'alipay', name: '支付宝', domain: 'alipay.com', domains: ['alipay.com', 'alipayobjects.com'], region: 'domestic', icon: 'alipay', tone: 'iris' },
-  { key: 'baidu', name: '百度', domain: 'baidu.com', domains: ['baidu.com', 'bdstatic.com'], region: 'domestic', icon: 'baidu', tone: 'pine' },
-  // Foreign group
-  { key: 'chatgpt', name: 'ChatGPT', domain: 'chatgpt.com', domains: ['chatgpt.com', 'openai.com'], region: 'foreign', icon: '', tone: 'pine' },
-  { key: 'claude', name: 'Claude', domain: 'claude.ai', domains: ['claude.ai', 'anthropic.com'], region: 'foreign', icon: 'anthropic', tone: 'gold' },
-  { key: 'gemini', name: 'Gemini', domain: 'gemini.google.com', domains: ['gemini.google.com', 'generativelanguage.googleapis.com'], region: 'foreign', icon: 'googlegemini', tone: 'iris' },
-  { key: 'google', name: 'Google', domain: 'google.com', domains: ['google.com'], region: 'foreign', icon: 'google', tone: 'iris' },
-  { key: 'github', name: 'GitHub', domain: 'github.com', domains: ['github.com', 'githubusercontent.com'], region: 'foreign', icon: 'github', tone: 'neutral' },
-  { key: 'youtube', name: 'YouTube', domain: 'youtube.com', domains: ['youtube.com', 'googlevideo.com'], region: 'foreign', icon: 'youtube', tone: 'rose' },
-  { key: 'netflix', name: 'Netflix', domain: 'netflix.com', domains: ['netflix.com', 'nflxvideo.net'], region: 'foreign', icon: 'netflix', tone: 'rose' },
-  { key: 'tiktok', name: 'TikTok', domain: 'tiktok.com', domains: ['tiktok.com', 'tiktokcdn.com'], region: 'foreign', icon: 'tiktok', tone: 'foam' },
-  { key: 'spotify', name: 'Spotify', domain: 'spotify.com', domains: ['spotify.com', 'scdn.co'], region: 'foreign', icon: 'spotify', tone: 'good' },
-  { key: 'telegram', name: 'Telegram', domain: 'telegram.org', domains: ['telegram.org', 't.me', 'telegram.me'], region: 'foreign', icon: 'telegram', tone: 'foam' },
-  { key: 'discord', name: 'Discord', domain: 'discord.com', domains: ['discord.com', 'discord.gg'], region: 'foreign', icon: 'discord', tone: 'iris' },
-  { key: 'x', name: 'X', domain: 'x.com', domains: ['x.com', 'twitter.com'], region: 'foreign', icon: 'x', tone: 'neutral' },
-  { key: 'steam', name: 'Steam', domain: 'store.steampowered.com', domains: ['steampowered.com', 'steamcommunity.com', 'steamcontent.com'], region: 'foreign', icon: 'steam', tone: 'pine' },
-]
-type ServiceCheck = typeof serviceDefs[number] & { state: 'loading' | 'ok' | 'error'; outbound?: string; fallback?: boolean; exitName?: string; exitProtocol?: string; latency?: number | null; exitColor?: string; error?: string }
-const services = ref<ServiceCheck[]>(serviceDefs.map(def => ({ ...def, state: 'loading' })))
-const serviceBusy = ref(false)
-const serviceGroups = computed(() => [{ id: 'domestic', label: '国内', en: 'DOMESTIC' }, { id: 'foreign', label: '国外', en: 'OVERSEAS' }].map(group => {
-  const items = services.value.filter(item => item.region === group.id)
-  const routes = new Map<string, { outbound: string; exitName: string; exitProtocol: string; latency: number | null; exitColor: string; count: number }>()
-  for (const item of items) {
-    if (item.state !== 'ok') continue
-    const key = `${item.outbound}\0${item.exitName}\0${item.exitProtocol}\0${item.latency ?? ''}`
-    const prev = routes.get(key)
-    if (prev) prev.count += 1
-    else routes.set(key, { outbound: String(item.outbound), exitName: String(item.exitName), exitProtocol: String(item.exitProtocol), latency: item.latency ?? null, exitColor: item.exitColor || 'var(--chart-1)', count: 1 })
-  }
-  return { ...group, items, ok: items.filter(item => item.state === 'ok').length, live: items.filter(item => serviceLive(item)).length, routes: [...routes.values()].sort((a, b) => b.count - a.count) }
-}))
-const ipReport = ref<any>(null)
-const ipModalOpen = ref(false)
-const ipLoading = ref(false)
-const ipError = ref('')
 const prevOutbounds = new Map<string, number>()
 let prevAt = 0
 let prevSet = false
@@ -166,17 +121,6 @@ async function loadNodes() {
   if (document.hidden) return
   try { const data = await apiGet<any>('/api/v1/nodes?limit=1000'); nodes.value = Array.isArray(data?.nodes) ? data.nodes : [] } catch { /* optional */ }
 }
-async function loadFlows() {
-  if (document.hidden) return
-  try {
-    const [conn, groupData] = await Promise.all([apiGet<any>('/api/v1/connections?type=all&limit=100&detail=full'), apiGet<any>('/api/v1/groups').catch(() => [])])
-    connections.value = [...(Array.isArray(conn?.tcp) ? conn.tcp : []), ...(Array.isArray(conn?.udp) ? conn.udp : [])]
-    const names: Record<string, string> = {}
-    for (const n of nodes.value) names[n.id] = n.name || n.id
-    for (const g of (Array.isArray(groupData) ? groupData : (groupData?.groups || []))) names[g.id] = g.name || g.id
-    entityNames.value = names
-  } catch { /* flow map is optional */ }
-}
 async function loadAll() { loading.value = true; errors.value = []; await Promise.allSettled([loadRuntime(), loadHistory(), loadMemory(), loadMemoryHistory(), loadOutbounds(), loadNodes()]); loading.value = false }
 
 const lifecycle = computed(() => {
@@ -214,8 +158,6 @@ const outboundLedger = computed(() => {
 const outboundDisplay = computed(() => {
   return outboundLedger.value.map(e => ({ ...e, recent: (e.key === '__unattributed' ? undefined : outboundLive.value ? (outboundRecent.value[e.key] || 0) : null) as number | null | undefined }))
 })
-const outboundLabel = computed(() => '累计流量')
-const outboundSubtitle = computed(() => outboundSince.value ? `运行累计起点 ${formatDate(outboundSince.value)} · 已归属出口每 5 秒对比增量` : '以 Honk 运行累计为准 · 已归属出口每 5 秒对比增量')
 const outboundChanged = computed(() => outboundDisplay.value.filter(item => (item.recent || 0) > 0).length)
 const ledgerDifference = computed(() => runtimeCumulative.value - knownLedgerTotal.value)
 const ledgerReconciled = computed(() => runtimeCumulative.value > 0 && knownLedgerTotal.value > 0 && Math.abs(ledgerDifference.value) <= ledgerTolerance.value)
@@ -233,117 +175,6 @@ const ledgerReconcileText = computed(() => {
   if (runtimeCumulative.value <= 0 && knownLedgerTotal.value > 0) return '等待 Honk 运行累计样本；当前显示已归属账本'
   return ''
 })
-const ledgerChangeNote = computed(() => unattributedBytes.value > 0 ? `本轮已刷新 ${outboundChanged.value} 个可归属出口 · ${formatClock(outboundLastAt.value)} · 未归属 ${formatBytes(unattributedBytes.value)} 无最终出口归属，新增量无法归因` : `本轮已刷新 ${outboundChanged.value} 个出口 · ${formatClock(outboundLastAt.value)} · 只累计 Honk 出站账本的 node / builtin 行，group 行是聚合视图不重复相加`)
-const flowExitColors = computed<Record<string, string>>(() => Object.fromEntries(outboundEntries.value.map((e, i) => [e.name, colors[i % colors.length]])))
-const exitAnalysis = computed(() => outboundEntries.value.map((entry, index) => {
-  const health = healthNodes.value.find(n => n.name === entry.name)
-  const direct = entry.kind === 'builtin' && entry.name === '直连'
-  const blocked = entry.kind === 'builtin' && entry.name === '拦截'
-  const state = direct ? 'native' : blocked ? 'blocked' : health?.state || 'idle'
-  const errorRate = entry.totalConnections > 0 ? entry.errors / entry.totalConnections * 100 : null
-  return {
-    ...entry, color: colors[index] || colors[5], latency: health?.latency ?? null, protocol: direct ? 'DIRECT' : blocked ? 'BLOCK' : health?.protocol || 'NODE',
-    state, stateLabel: direct ? '原生直连' : blocked ? '阻断' : state === 'great' || state === 'good' ? '链路健康' : state === 'slow' ? '延迟偏高' : state === 'bad' ? '延迟很高' : state === 'down' ? '不可用' : '尚未测速',
-    errorRate, share: outboundTotal.value > 0 ? entry.value / outboundTotal.value * 100 : 0,
-  }
-}))
-const splitActive = computed(() => {
-  const map = new Map<string, { name: string; count: number; bytes: number; rules: string[] }>()
-  for (const c of connections.value) {
-    let name = String(c.outbound || (Array.isArray(c.chain) && c.chain[0]) || 'direct')
-    name = name === 'direct' ? '直连' : ['block', 'reject', 'drop'].includes(name) ? '拦截' : (entityNames.value[name] || name)
-    let row = map.get(name); if (!row) { row = { name, count: 0, bytes: 0, rules: [] }; map.set(name, row) }
-    row.count += 1; row.bytes += num(c.upload_bytes) + num(c.download_bytes)
-    const expr = c.rule_expression || (c.rule_id ? `规则 ${c.rule_id}` : '未记录命中规则')
-    if (!row.rules.includes(expr)) row.rules.push(expr)
-  }
-  return [...map.values()].sort((a, b) => b.count - a.count || b.bytes - a.bytes)
-})
-function splitColor(name: string) { const i = splitActive.value.findIndex(r => r.name === name); return flowExitColors.value[name] || colors[i % colors.length] || colors[0] }
-function serviceLive(def: { domains: string[] }) {
-  return connections.value.some(c => { const domain = String(c.domain || '').toLowerCase(); return def.domains.some(d => domain === d || domain.endsWith('.' + d)) })
-}
-function serviceLatencyTone(latency: number | null | undefined) { if (latency === null || latency === undefined) return 'idle'; return latency <= 100 ? 'great' : latency <= 200 ? 'good' : latency <= 400 ? 'slow' : 'bad' }
-function resolveServiceExit(outbound: string, routingGroups: any[], depth = 0): { name: string; protocol: string; latency: number | null; color: string } {
-  const raw = String(outbound || '').trim(); const lower = raw.toLowerCase()
-  if (lower === 'direct' || lower === 'allow') return { name: '直连', protocol: 'DIRECT', latency: null, color: 'var(--chart-3)' }
-  if (['block', 'reject', 'drop'].includes(lower)) return { name: '阻断', protocol: 'BLOCK', latency: null, color: 'var(--bad)' }
-  const group = routingGroups.find(g => g.name === raw || g.id === raw)
-  if (group && depth < 4) {
-    const tcp = group.runtime?.selection?.tcp; const memberId = tcp?.member_id || null
-    const member = (group.members || []).find((m: any) => m.id === memberId)
-    if (member?.kind === 'group') return resolveServiceExit(member.id, routingGroups, depth + 1)
-    const node = member ? (nodes.value.find(n => n.id === member.id) || nodes.value.find(n => n.name === member.name)) : null
-    if (member) {
-      const health = healthNodes.value.find(h => h.name === (node?.name || member.name))
-      const latency = typeof health?.latency === 'number' ? health.latency : null
-      return { name: member.name || raw, protocol: String(node?.protocol || 'GROUP').toUpperCase(), latency, color: flowExitColors.value[group.name] || 'var(--chart-1)' }
-    }
-    return { name: raw, protocol: 'GROUP', latency: null, color: 'var(--chart-1)' }
-  }
-  const node = nodes.value.find(n => n.name === raw || n.id === raw)
-  if (node) { const health = healthNodes.value.find(h => h.name === node.name); return { name: node.name || raw, protocol: String(node.protocol || 'NODE').toUpperCase(), latency: typeof health?.latency === 'number' ? health.latency : null, color: flowExitColors.value[node.name] || 'var(--chart-4)' } }
-  return { name: raw || '未决', protocol: 'POLICY', latency: null, color: 'var(--chart-2)' }
-}
-async function runServiceChecks() {
-  if (!store.can('routing_trace')) { services.value = services.value.map(s => ({ ...s, state: 'error', error: '当前 Honk 未声明 routing_trace' })); return }
-  serviceBusy.value = true
-  try {
-    const rawGroups: any = await apiGet<any>('/api/v1/groups').catch(() => [])
-    const list = Array.isArray(rawGroups) ? rawGroups : (rawGroups?.groups || [])
-    const routingGroups = await Promise.all(list.map(async (g: any) => Array.isArray(g.members) ? g : apiGet<any>(`/api/v1/groups/${encodeURIComponent(g.id)}`).catch(() => ({ ...g, members: [] }))))
-    const results = await Promise.all(services.value.map(async item => {
-      try {
-        const data: any = await api('/api/v1/routing/trace', { method: 'POST', body: { input: { network: 'tcp', dst_port: 443, domain: item.domain }, resolve: 'none' } })
-        const ev = data?.evaluations?.[0]; const decision = ev?.decision
-        const outbound = typeof decision === 'object' ? (decision.outbound || decision.action) : (ev?.outbound || decision)
-        const exit = resolveServiceExit(outbound || '未决', routingGroups)
-        return { ...item, state: 'ok' as const, outbound: outbound || '未决', fallback: Boolean(decision?.fallback ?? ev?.fallback), exitName: exit.name, exitProtocol: exit.protocol, latency: exit.latency, exitColor: exit.color }
-      } catch (e) { return { ...item, state: 'error' as const, error: errorText(e) } }
-    }))
-    services.value = results
-  } finally { serviceBusy.value = false }
-}
-async function runIpCheck() {
-  if (ipLoading.value) return
-  ipLoading.value = true; ipError.value = ''
-  const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 25000)
-  const local = ['127.0.0.1', 'localhost'].includes(location.hostname)
-  const url = local ? '/ipnet-api/v1/ip/me?scenarios=gpt,claude,grok,tiktok,meta&locale=zh' : 'https://ipnet.coffee/api/v1/ip/me?scenarios=gpt,claude,grok,tiktok,meta&locale=zh'
-  try {
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
-      if (!response.ok) {
-        // The free public service occasionally answers a transient 5xx; retry one time, never loop.
-        if (response.status >= 500 && attempt === 0) { await new Promise(resolve => setTimeout(resolve, 700)); continue }
-        throw new Error(response.status === 429 ? '第三方免费接口限流（每个 IP 每分钟 30 次场景检测），请稍后再试。' : `第三方检测服务返回 HTTP ${response.status}`)
-      }
-      const data = await response.json()
-      if (!data || typeof data.ip !== 'string' || typeof data.score !== 'number') throw new Error('第三方检测响应格式不符合预期。')
-      ipReport.value = data
-      break
-    }
-  } catch (e) {
-    const error = e as Error
-    if (error.name === 'AbortError') ipError.value = '检测超时：ipnet.coffee 暂时没有响应，请稍后重试。'
-    else if (error instanceof TypeError) ipError.value = '无法连接 ipnet.coffee：可能是出口网络、DNS 或浏览器跨域拦截，第三方服务不可用时本面板不会伪造结果。'
-    else ipError.value = error.message || '检测失败。'
-  } finally { clearTimeout(timer); ipLoading.value = false }
-}
-const ipTypeLabels: Record<string, string> = { residential: '住宅', mobile: '移动网络', datacenter: '机房', vpn: 'VPN', proxy: '代理标记', tor: 'Tor 出口', unknown: '未知类型' }
-const ipTypeLabel = computed(() => ipTypeLabels[ipReport.value?.type] || ipReport.value?.type || '未知类型')
-const ipFlags = computed(() => { const flags = ipReport.value?.flags || {}; const labels: Record<string, string> = { proxy: '代理', vpn: 'VPN', tor: 'Tor', datacenter: '机房', mobile: '移动' }; return Object.keys(labels).filter(k => flags[k]).map(k => labels[k]) })
-const ipScoreColor = computed(() => { const score = ipReport.value?.score ?? 0; return score >= 90 ? 'var(--good)' : score >= 75 ? 'var(--chart-1)' : score >= 60 ? 'var(--warn)' : 'var(--bad)' })
-const ipScoreLabel = computed(() => { const score = ipReport.value?.score ?? 0; return score >= 90 ? '极度纯净' : score >= 75 ? '纯净' : score >= 60 ? '一般' : score >= 40 ? '较差' : '高危' })
-const ipScenarios = computed(() => {
-  const labels: Record<string, string> = { gpt: 'ChatGPT', claude: 'Claude', grok: 'Grok', tiktok: 'TikTok', meta: 'Meta' }
-  const scenarios = ipReport.value?.scenarios || {}
-  return Object.keys(labels).filter(k => scenarios[k]).map(k => ({ key: k, name: labels[k], ...scenarios[k] }))
-})
-const reasonLabels: Record<string, string> = { REGION_UNSUPPORTED: '地区不受支持', PROXY_SUSPECTED: '疑似代理', PROXY_DETECTED: '确认代理', VPN_DETECTED: 'VPN 出口', DATACENTER: '机房 IP', TOR_EXIT: 'Tor 出口', BLACKLISTED: '命中黑名单', BLACKLIST_ABUSE: '滥用类黑名单', BLACKLIST_MAIL: '邮件类黑名单', MARKET_MISMATCH: '出口与目标市场不符', ACCOUNT_REGION_NOT_GIVEN: '未提供账号地区', REG_MISMATCH: '登记地与定位不一致', CN_OWNED: '背后为中国大陆公司', LEASED: '疑似租用网段', TYPE_UNKNOWN: '网络类型未知', DNSBL: 'DNSBL 收录' }
-function verdictTone(verdict: string) { return verdict === 'ok' ? 'good' : verdict === 'risky' ? 'warn' : verdict === 'blocked' ? 'bad' : 'neutral' }
-function verdictLabel(verdict: string) { return verdict === 'ok' ? 'IP 信号正常' : verdict === 'risky' ? '存在风险' : verdict === 'blocked' ? '可能受阻' : '未知' }
-function ipReasonText(reasons: any) { return Array.isArray(reasons) && reasons.length ? reasons.map((r: string) => reasonLabels[r] || r).join(' · ') : '未给出风险原因' }
 const healthNodes = computed(() => nodes.value.map(node => {
   const rows = Array.isArray(node.health) ? node.health.slice() : []
   rows.sort((a: any, b: any) => (Date.parse(b.observed_at || '') || 0) - (Date.parse(a.observed_at || '') || 0))
