@@ -7,7 +7,6 @@ import { formatBytes, formatClock, formatDate, formatDuration, formatMs, formatR
 import Sparkline from '../components/Sparkline.vue'
 import DonutChart from '../components/DonutChart.vue'
 import RingMeter from '../components/RingMeter.vue'
-import FlowMap from '../components/FlowMap.vue'
 
 const store = useAppStore()
 const runtime = ref<any>(null)
@@ -176,7 +175,7 @@ async function loadFlows() {
     entityNames.value = names
   } catch { /* flow map is optional */ }
 }
-async function loadAll() { loading.value = true; errors.value = []; await Promise.allSettled([loadRuntime(), loadHistory(), loadMemory(), loadMemoryHistory(), loadOutbounds(), loadNodes()]); await loadFlows(); loading.value = false; void runServiceChecks() }
+async function loadAll() { loading.value = true; errors.value = []; await Promise.allSettled([loadRuntime(), loadHistory(), loadMemory(), loadMemoryHistory(), loadOutbounds(), loadNodes()]); loading.value = false }
 
 const lifecycle = computed(() => {
   const state = runtime.value?.lifecycle?.state
@@ -429,9 +428,9 @@ watch(() => store.refreshTick, () => void loadAll())
       <article class="panel panel-pad traffic-workbench">
         <div class="panel-head traffic-head">
           <div><span class="kicker">TRAFFIC DESTINATIONS</span><h2>流量去向</h2></div>
-          <div class="traffic-head-tags"><span class="tag accent">累计 {{ formatBytes(outboundTotal) }}</span><span class="tag">活跃 {{ connections.length }} 条</span></div>
+          <div class="traffic-head-tags"><span class="tag accent">累计 {{ formatBytes(outboundTotal) }}</span></div>
         </div>
-        <div class="traffic-workbench-grid">
+        <div class="traffic-workbench-grid ledger-only">
           <section class="ledger-zone">
             <div class="zone-title"><span>累计构成</span></div>
             <div v-if="outboundDisplay.length" class="ledger-visual">
@@ -451,10 +450,6 @@ watch(() => store.refreshTick, () => void loadAll())
               <span class="ledger-live"><i class="dot" :class="outboundLive ? 'good' : ''"></i>{{ !outboundLive ? '已建立累计基线' : outboundChanged ? `${outboundChanged} 个出口近 5 秒有新增` : '近 5 秒无新增，累计保留' }}<small v-if="outboundLastAt"> · 刷新于 {{ formatClock(outboundLastAt) }}</small></span>
               <div v-if="unattributedBytes > 0 && ledgerReconcileText" class="ledger-reconcile" :class="ledgerTone"><b>{{ ledgerBadge }}</b><span>{{ ledgerReconcileText }}</span></div>
             </div>
-          </section>
-          <section class="flow-zone">
-            <div class="zone-title"><span>活跃会话路径</span></div>
-            <FlowMap :connections="connections" :names="entityNames" :exit-colors="flowExitColors" />
           </section>
         </div>
       </article>

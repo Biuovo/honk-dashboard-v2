@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { Activity, Check, CircleDot, Gauge, Layers3, Network, RefreshCw, RotateCcw, Search, Server, ShieldCheck, Zap } from 'lucide-vue-next'
+import { Activity, Check, ChevronDown, CircleDot, Gauge, Layers3, Network, RefreshCw, RotateCcw, Search, Server, ShieldCheck, Zap } from 'lucide-vue-next'
 import { api, ApiError, errorText, failureText, newIdempotencyKey } from '../api/client'
 import { useAppStore } from '../stores/app'
 import { formatClock, formatMs, formatRate } from '../utils/format'
@@ -10,6 +10,8 @@ interface MemberRow { member: any; info: Observation | null; latency: number | n
 
 const store = useAppStore()
 const groups = ref<any[]>([])
+const selectedGroupId = ref('')
+const expandedGroupId = ref('')
 const nodes = ref<any[]>([])
 const loading = ref(false)
 const loadError = ref('')
@@ -26,6 +28,8 @@ let timer: ReturnType<typeof setInterval> | undefined
 let queryTimer: ReturnType<typeof setTimeout> | undefined
 
 const nodeMap = computed(() => new Map(nodes.value.map(n => [n.id, n])))
+const selectedGroup = computed(() => groups.value.find(g => g.id === selectedGroupId.value) || groups.value[0] || null)
+function toggleGroup(group: any) { expandedGroupId.value = expandedGroupId.value === group.id ? '' : group.id; selectedGroupId.value = group.id }
 const policyLabel: Record<string, string> = { selector: '手动选择', urltest: '自动 · 最快节点', fallback: '故障回退', loadbalance: '负载均衡', score: '自动 · Score', fixed: '固定选择' }
 const policyTone: Record<string, string> = { selector: 'pine', fixed: 'pine', urltest: 'iris', fallback: 'gold', loadbalance: 'foam', score: 'rose' }
 const REGIONS: { code: string; label: string; match: RegExp }[] = [
@@ -56,7 +60,7 @@ const REGIONS: { code: string; label: string; match: RegExp }[] = [
 function regionForText(text: string) { return REGIONS.find(r => r.match.test(text || '')) || null }
 function regionForNode(node: any) { return node ? regionForText(`${node.name || ''} ${node.server || ''}`) : null }
 function regionForMember(member: any) { const node = nodeMap.value.get(member.id); return node ? regionForNode(node) : regionForText(member.name || '') }
-function flagSrc(code: string) { return `./flags/${code}.svg` }
+function flagSrc(code: string) { return `./icons/flags/${code}.svg` }
 function monogram(name: string) { return String(name || '?').replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, '').slice(0, 2).toUpperCase() || '?' }
 function protocolOf(member: any) { if (member.kind === 'group') return 'GROUP'; return String(nodeMap.value.get(member.id)?.protocol || (member.kind === 'builtin' ? member.kind : 'node')).toUpperCase() }
 function protocolIcon(protocol: string) { const p = String(protocol || '').toLowerCase(); if (p === 'trojan') return ShieldCheck; if (['hysteria2', 'tuic', 'hysteria'].includes(p)) return Zap; if (['vless', 'vmess'].includes(p)) return Activity; if (['ss', 'shadowsocks', 'ss2022'].includes(p)) return Server; if (p === 'group') return Layers3; return Network }
@@ -141,7 +145,10 @@ async function loadGroups(silent = false) {
       if (Array.isArray(g.members)) return g
       try { return await api<any>(`/api/v1/groups/${encodeURIComponent(g.id)}`) } catch { return { ...g, members: [] } }
     }))
-    groups.value = detailed; loadError.value = ''
+    groups.value = detailed
+    if (!detailed.some((g: any) => g.id === selectedGroupId.value)) selectedGroupId.value = detailed[0]?.id || ''
+    if (!detailed.some((g: any) => g.id === expandedGroupId.value)) expandedGroupId.value = detailed[0]?.id || ''
+    loadError.value = ''
   } catch (e) { loadError.value = errorText(e) } finally { loading.value = false }
 }
 async function loadNodes() {
@@ -255,8 +262,8 @@ watch(() => store.refreshTick, () => void loadAll())
     <template v-if="tab === 'groups'">
       <div v-if="!groups.length && loading" class="panel empty"><RefreshCw :size="24" class="spin" /><strong>正在读取策略组…</strong></div>
       <div v-else-if="!groups.length" class="panel empty"><Layers3 :size="26" /><strong>没有可显示的节点组</strong><span>请确认 Honk 配置中定义了 group，或当前会话有权限读取。</span></div>
-      <div v-else class="proxy-groups stagger">
-        <article v-for="group in groups" :key="group.id" class="panel group-v2 group-deck group-compact" :class="'tone-' + (policyTone[policyKinds(group)] || 'pine')">
+      <div v-else class="proxy-masonry">
+        <article v-for="group in groups" :key="group.id" class="panel group-v2 group-deck group-compact group-panel" :class="'tone-' + (policyTone[policyKinds(group)] || 'pine')">
           <header class="group-head-v2">
             <div class="group-identity">
               <span class="group-glyph" :class="policyKinds(group)" :title="groupIconTitle(group)">
@@ -278,11 +285,12 @@ watch(() => store.refreshTick, () => void loadAll())
               </div>
             </div>
             <div class="group-actions">
+              <button class="group-expand" type="button" :class="{ open: expandedGroupId === group.id }" :aria-expanded="expandedGroupId === group.id" :title="expandedGroupId === group.id ? '收起成员' : '展开成员'" @click="toggleGroup(group)"><ChevronDown :size="15" /></button>
               <button class="btn btn-sm probe-btn" type="button" :disabled="probing.has(group.id) || !probeSetup()" :title="!probeSetup() ? '当前 Honk 没有声明可用的探测能力' : '通过 Honk 原生 HTTP 探测测量全部成员'" @click="probeGroup(group)"><Zap :size="13" :class="{ spin: probing.has(group.id) }" />{{ probing.has(group.id) ? '测速中…' : '一键测速' }}</button>
               <button v-if="isPinned(group) && group.capabilities?.can_override" class="btn btn-sm" type="button" :disabled="busy.has(group.id)" @click="clearOverride(group)"><RotateCcw :size="13" />恢复自动</button>
             </div>
           </header>
-          <div class="member-row member-deck">
+          <div v-if="expandedGroupId === group.id" class="member-row member-deck">
             <button v-for="row in rowsFor(group)" :key="row.member.id" type="button" class="member-pill member-card" :class="{ selected: row.selected, pinned: row.selected && row.pinned, pending: pendingMember === `${group.id}\0${row.member.id}` }" :disabled="busy.has(group.id) || !canSelect(group)" :title="row.member.name + ' · ' + latencyText(row.info)" @click="selectMember(group, row)">
               <span class="member-flag region-badge" :class="{ 'fallback-icon': !memberFlagSrc(row.member) }"><img v-if="memberFlagSrc(row.member)" :src="memberFlagSrc(row.member)" alt="" /><component v-else-if="row.member.kind === 'group'" :is="Layers3" :size="15" /><component v-else :is="protocolIcon(protocolOf(row.member))" :size="15" /></span>
               <span class="member-copy"><span class="member-label">{{ row.member.name }}</span><small><component :is="protocolIcon(protocolOf(row.member))" :size="10" />{{ protocolOf(row.member) }}</small></span>
@@ -292,6 +300,9 @@ watch(() => store.refreshTick, () => void loadAll())
                 <span class="member-latency" :class="latencyClass(row.info)">{{ latencyText(row.info) }}</span>
               </span>
             </button>
+          </div>
+          <div v-else class="group-dots" :aria-label="`${(group.members || []).length} 个成员`">
+            <span v-for="row in rowsFor(group)" :key="row.member.id" class="group-dot" :class="[latencyClass(row.info), { selected: row.selected }]" :title="row.member.name + ' · ' + latencyText(row.info)"></span>
           </div>
           <footer v-if="probing.has(group.id) || isPinned(group) || lastProbeAt.get(group.id)" class="group-foot-v2">
             <span v-if="probing.has(group.id)">正在通过 Honk 原生探测测量成员延迟…</span>
