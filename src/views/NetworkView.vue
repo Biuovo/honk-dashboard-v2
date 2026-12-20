@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Activity, Cable, CircleHelp, Cpu, Database, Gauge, HardDrive, Info, Network, RefreshCw, ShieldCheck, Thermometer, TriangleAlert, Wifi } from 'lucide-vue-next'
 import { api, ApiError, errorText } from '../api/client'
+import { fetchSystemOverview } from '../api/system'
 import { useAppStore } from '../stores/app'
 import { formatBytes, formatClock, formatDuration, formatRate, percent } from '../utils/format'
 
@@ -21,7 +22,7 @@ async function loadHonk(silent = false) {
   try { datapath.value = await api<any>('/api/v1/datapath?detail=full'); dpError.value = '' } catch (e) { dpError.value = errorText(e) } finally { loading.value = false }
 }
 async function loadSystem() {
-  try { system.value = await api<any>('/api/v1/system/overview'); systemStatus.value = 'ok'; sysError.value = '' } catch (e) {
+  try { system.value = await fetchSystemOverview(); systemStatus.value = 'ok'; sysError.value = '' } catch (e) {
     if (e instanceof ApiError && (e.status === 404 || e.code === 'capability_not_supported')) { system.value = null; systemStatus.value = 'missing' }
     else { systemStatus.value = 'error'; sysError.value = errorText(e) }
   }
@@ -39,6 +40,7 @@ const ebpfStates = computed(() => [
 ])
 const sys = computed(() => system.value || {})
 const cpuCores = computed<any[]>(() => Array.isArray(sys.value.cpu?.cores) ? sys.value.cpu.cores : [])
+const hybridCores = computed(() => cpuCores.value.some(c => c.performance) && cpuCores.value.some(c => !c.performance))
 const temperatures = computed<any[]>(() => Array.isArray(sys.value.temperature_c) ? sys.value.temperature_c : (Array.isArray(sys.value.temperatures) ? sys.value.temperatures : []))
 const interfaces = computed<any[]>(() => Array.isArray(sys.value.interfaces) ? sys.value.interfaces : [])
 const memoryPercent = computed(() => { const total = Number(sys.value.memory?.total_bytes || 0), avail = Number(sys.value.memory?.available_bytes || 0); return total > 0 ? Math.max(0, Math.min(100, (total - avail) / total * 100)) : 0 })
@@ -80,7 +82,7 @@ watch(() => store.refreshTick, () => void loadAll())
         <template v-else>
           <div class="sys-host"><div class="sys-host-icon"><HardDrive :size="20" /></div><div><strong>{{ sys.hostname || sys.model || 'OpenWrt Router' }}</strong><small>{{ sys.model || 'OpenWrt' }}<template v-if="sys.kernel"> · {{ sys.kernel }}</template></small></div><span class="pill good"><Activity :size="11" />运行 {{ formatDuration(sys.uptime_seconds) }}</span></div>
           <div class="sys-top-grid">
-            <div class="sys-block cpu-block"><div class="sys-block-head"><span><Cpu :size="14" />每核心负载</span><small>{{ cpuCores.length }} 核</small></div><div v-if="cpuCores.length" class="cpu-core-grid"><div v-for="(core, i) in cpuCores" :key="core.id ?? i" class="cpu-core"><div><span class="core-avatar" :class="{ big: core.performance }">C{{ core.id ?? i }}</span><small :title="core.performance ? '性能核' : '能效核'">{{ core.performance ? 'P' : 'E' }}</small><b>{{ Number(core.usage_percent ?? core.usage ?? 0).toFixed(0) }}%</b></div><div class="core-bar"><i :style="{ width: Math.max(0, Math.min(100, Number(core.usage_percent ?? core.usage ?? 0))) + '%' }"></i></div></div></div><div v-else class="empty compact">适配器没有返回每核心样本。</div></div>
+            <div class="sys-block cpu-block"><div class="sys-block-head"><span><Cpu :size="14" />每核心负载</span><small>{{ cpuCores.length }} 核{{ hybridCores ? ' · 大小核' : '' }}</small></div><div v-if="cpuCores.length" class="cpu-core-grid"><div v-for="(core, i) in cpuCores" :key="core.id ?? i" class="cpu-core"><div><span class="core-avatar" :class="{ big: core.performance }">C{{ core.id ?? i }}</span><small :title="hybridCores ? (core.performance ? '性能核' : '能效核') : '逻辑核心'">{{ hybridCores ? (core.performance ? 'P' : 'E') : '核' }}</small><b>{{ Number(core.usage_percent ?? core.usage ?? 0).toFixed(0) }}%</b></div><div class="core-bar"><i :style="{ width: Math.max(0, Math.min(100, Number(core.usage_percent ?? core.usage ?? 0))) + '%' }"></i></div></div></div><div v-else class="empty compact">适配器没有返回每核心样本。</div></div>
             <div class="sys-block memory-block"><div class="sys-block-head"><span><Database :size="14" />整机内存</span><small>{{ sys.memory?.total_bytes ? formatBytes(sys.memory.total_bytes) : '—' }}</small></div><div class="sys-memory-value"><strong>{{ memoryPercent.toFixed(1) }}%</strong><span>已用 {{ formatBytes(memoryUsed) }} · 可用 {{ formatBytes(sys.memory?.available_bytes) }}</span></div><div class="sys-memory-bar"><i :style="{ width: memoryPercent + '%' }"></i></div><div class="load-row"><div v-for="(l, i) in loadAvg" :key="i"><small>{{ ['1 min','5 min','15 min'][i] || i }}</small><b>{{ Number(l).toFixed(2) }}</b><div class="load-track"><i :style="{ width: loadWidth(Number(l)) }"></i></div></div></div></div>
           </div>
           <div v-if="temperatures.length" class="temps-row"><span class="temps-title"><Thermometer :size="14" />温度</span><div v-for="(t, i) in temperatures" :key="i" class="temp-chip"><span class="dot" :class="Number(t.celsius ?? t.value ?? t) > 75 ? 'bad' : Number(t.celsius ?? t.value ?? t) > 60 ? 'warn' : 'good'"></span><span>{{ t.label || t.zone || t.name || ('传感器 ' + (i + 1)) }}</span><b>{{ Number(t.celsius ?? t.value ?? t).toFixed(1) }}°C</b></div></div>

@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Activity, BadgeCheck, Cable, Check, CircleAlert, CircleHelp, CloudDownload, Code2, Database, FileCode2, Globe, Info, Laptop, LoaderCircle, Monitor, Moon, Palette, RefreshCw, Save, Server, Settings2, ShieldCheck, Sun, Terminal, Wifi, X } from 'lucide-vue-next'
 import { api, apiGet, clashBase, clashGet, CLASH_BASE_KEY, errorText, failureText, getToken, newIdempotencyKey } from '../api/client'
+import { defaultSystemEndpoint, fetchSystemOverview, getSystemEndpoint, setSystemEndpoint } from '../api/system'
 import { useAppStore, type ThemeMode } from '../stores/app'
 import { formatBytes, formatClock, formatDate, formatDuration, safeJson } from '../utils/format'
 import ConfigEditor from '../components/ConfigEditor.vue'
@@ -25,6 +26,20 @@ function saveClash() {
 async function testClash() {
   saveClash(); clashBusy.value = true; clashStatus.value = { state: 'idle', text: '正在探测…' }
   try { const v = await clashGet<any>('/version'); clashStatus.value = { state: 'ok', text: `已连接 · ${v?.version || v?.meta ? 'Clash 兼容接口可用' : '接口已响应'}` } } catch (e) { clashStatus.value = { state: 'error', text: `未连接：${errorText(e)}` } } finally { clashBusy.value = false }
+}
+const adapterUrl = ref(getSystemEndpoint())
+const adapterBusy = ref(false)
+const adapterStatus = ref<{ state: 'idle' | 'ok' | 'error'; text: string }>({ state: 'idle', text: '' })
+async function saveProbeAdapter() {
+  adapterBusy.value = true; adapterStatus.value = { state: 'idle', text: '正在请求系统适配器…' }
+  const previous = getSystemEndpoint(); setSystemEndpoint(adapterUrl.value)
+  try {
+    const data = await fetchSystemOverview()
+    adapterStatus.value = { state: 'ok', text: `已连接 · ${data.hostname || data.model || 'OpenWrt'} · ${data.cpu?.cores?.length || 0} 核` }
+    store.toast('系统适配器已保存并响应。', 'ok')
+  } catch (e) {
+    setSystemEndpoint(previous); adapterStatus.value = { state: 'error', text: `探测失败：${errorText(e)}（未保存修改）` }
+  } finally { adapterBusy.value = false }
 }
 
 // Runtime recorders
@@ -120,6 +135,12 @@ watch(tab, () => { if (tab.value === 'runtime' && !runtimeSettings.value) void l
           <div class="clash-actions"><button class="btn btn-sm btn-primary" type="button" :disabled="clashBusy" @click="testClash"><LoaderCircle v-if="clashBusy" :size="13" class="spin" /><Wifi v-else :size="13" />保存并探测连接</button><button class="btn btn-sm" type="button" @click="clashSecret = ''; clashUrl = '/clash'; saveClash(); clashStatus = { state: 'idle', text: '' }">恢复默认</button></div>
         </section>
       </div>
+      <section class="panel panel-pad adapter-settings-card">
+        <div class="panel-head"><div><span class="kicker">OPENWRT SYSTEM ADAPTER · OPTIONAL</span><h2>整机系统数据适配器</h2><p class="sub">独立于 Honk Native API；用于每核 CPU、整机内存、温度与网卡。请求不携带 Honk 会话令牌。</p></div><span class="pill" :class="adapterStatus.state === 'ok' ? 'good' : adapterStatus.state === 'error' ? 'warn' : ''">{{ adapterStatus.state === 'ok' ? '已响应' : adapterStatus.state === 'error' ? '未连接' : '可选' }}</span></div>
+        <div class="adapter-settings-row"><label class="field"><span class="label">适配器地址 <small>留空自动使用 {{ defaultSystemEndpoint() }}</small></span><input v-model="adapterUrl" class="input" :placeholder="defaultSystemEndpoint()" spellcheck="false" /></label><div class="clash-actions"><button class="btn btn-sm btn-primary" type="button" :disabled="adapterBusy" @click="saveProbeAdapter"><Cpu :size="13" :class="{ spin: adapterBusy }" />{{ adapterBusy ? '探测中…' : '保存并探测' }}</button><button class="btn btn-sm" type="button" @click="setSystemEndpoint(''); adapterUrl = ''; adapterStatus = { state: 'idle', text: '' }">恢复自动</button></div></div>
+        <div class="banner" :class="adapterStatus.state === 'ok' ? 'ok' : adapterStatus.state === 'error' ? 'warn' : ''">{{ adapterStatus.text || '尚未探测。点击“保存并探测”检查适配器是否可用。' }}</div>
+        <p class="api-foot"><Info :size="13" /><span>OpenWrt 安装器会把纯 shell CGI 安装到 <code>/www/cgi-bin/honk-sysinfo</code>，需要 uhttpd 的 CGI 支持。CORS 默认只允许来自同一 LAN IP 的 <code>:9099</code> 页面；如果你的面板通过域名或其他端口访问，请设置环境变量 <code>HONK_SYSINFO_ALLOW_ORIGIN</code>。未安装/未启用时网络页会明确显示不可用。</span></p>
+      </section>
     </template>
 
     <template v-else-if="tab === 'runtime'">

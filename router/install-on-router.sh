@@ -38,6 +38,17 @@ cp -R "$SOURCE_DIR/assets" "$DEST/assets"
 find "$DEST" -type f -exec chmod 0644 {} +
 say "已安装 Honk Dashboard v2 到 $DEST"
 
+# Optional read-only OpenWrt system observations for the "网络与系统" page.
+if [ "${HONK_INSTALL_SYSTEM_ADAPTER:-1}" = "1" ] && [ -r "$SOURCE_DIR/honk-sysinfo.cgi" ] && [ -d /www/cgi-bin ]; then
+  if [ -f /www/cgi-bin/honk-sysinfo ]; then cp -p /www/cgi-bin/honk-sysinfo "$BACKUP/honk-sysinfo.before"; fi
+  cp "$SOURCE_DIR/honk-sysinfo.cgi" /www/cgi-bin/honk-sysinfo
+  chmod 0755 /www/cgi-bin/honk-sysinfo
+  : > "$BACKUP/system-adapter-installed"
+  say "已安装可选的 OpenWrt 系统适配器：/www/cgi-bin/honk-sysinfo（uhttpd CGI）"
+else
+  say "未安装 OpenWrt 系统适配器（没有 /www/cgi-bin 或已禁用）；网络页会如实显示整机数据不可用。"
+fi
+
 cp -p "$CONFIG" "$BACKUP/$(basename "$CONFIG").before-honk-dashboard"
 if awk -v dest="$DEST" '
   BEGIN { q = sprintf("%c", 39); changed = 0 }
@@ -62,6 +73,9 @@ rollback() {
   cp -p "$BACKUP/$(basename "$CONFIG").before-honk-dashboard" "$CONFIG" 2>/dev/null || true
   rm -rf "$DEST" 2>/dev/null || true
   if [ -d "$BACKUP/honk-dashboard" ]; then cp -a "$BACKUP/honk-dashboard" "$DEST" 2>/dev/null || true; fi
+  if [ -f "$BACKUP/system-adapter-installed" ]; then
+    if [ -f "$BACKUP/honk-sysinfo.before" ]; then cp -p "$BACKUP/honk-sysinfo.before" /www/cgi-bin/honk-sysinfo 2>/dev/null || true; else rm -f /www/cgi-bin/honk-sysinfo 2>/dev/null || true; fi
+  fi
   "$SVC" restart >/dev/null 2>&1 || true
   say "已回滚。备份保留在 $BACKUP，请检查 Honk 日志后重试。"; exit 1
 }

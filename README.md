@@ -46,6 +46,8 @@ pnpm build    # 产物在 dist/
 
 - **Honk Native API**：运行时、流量与内存历史、出站、节点/组/探测、连接、规则、DNS、Datapath、日志、配置。Native 是主接口。
 - **Clash API**：仅作为可选兼容探测入口，凭据只存当前标签页 sessionStorage。
-- **OpenWrt 系统数据**：每核 CPU、整机内存/温度/网卡由可选本地适配器提供 `GET /api/v1/system/overview`；未安装时页面会明确显示不可用，不把 Honk 进程 CPU 当作整机负载。当前 Release 的模拟后端覆盖了该协议，真实路由器的 shell 适配器尚未包含在本包中。
+- **OpenWrt 系统数据**：每核 CPU、整机内存/温度/网卡由可选的纯 shell CGI 适配器提供，安装位置 `/www/cgi-bin/honk-sysinfo`，由 OpenWrt uhttpd 执行。安装器会在存在 `/www/cgi-bin` 时自动安装；前端只向该地址发送 `Accept`，不携带 Honk 会话令牌。CORS 默认只允许同一 LAN IP 的 `:9099` 页面，可通过环境变量 `HONK_SYSINFO_ALLOW_ORIGIN` 覆盖。系统适配器未安装、uhttpd CGI 未启用或地址不通时，页面会明确显示不可用，不把 Honk 进程 CPU 当作整机负载。
+
+系统适配器在设置页“外观与连接”底部可单独配置地址和探测。它读取 Linux `/proc` 与 `/sys`，使用设备实际核数；大小核按 CPU 最大频率区分，普通同构 CPU 只显示逻辑核心。可通过 `HONK_INSTALL_SYSTEM_ADAPTER=0` 跳过安装。
 
 MIT License。

@@ -88,7 +88,7 @@ try {
   }
   const text = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)})?.textContent?.trim() ?? null`);
   const visible = (selector) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); return !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'; })()`);
-  const clearToasts = () => evaluate(`document.querySelector('#toast-root').replaceChildren()`);
+  const clearToasts = () => evaluate(`(() => { document.querySelectorAll('#toast-root .toast-item button').forEach((b) => b.click()); })()`);
   let screenshotsTaken = 0;
   async function screenshot(name) {
     await fs.mkdir(shotDir, { recursive: true });
@@ -174,6 +174,9 @@ try {
   await evaluate(`document.querySelector('.rail-item[data-nav="settings"]').click()`);
   await until('settings general loaded', () => visible('.appearance-panel'));
   assert((await evaluate(`document.querySelectorAll('.theme-card').length`)) === 3, 'settings offers system, light and dark appearance modes');
+  assert((await text('.adapter-settings-card')).includes('不携带 Honk 会话令牌') && (await text('.adapter-settings-card')).includes('/cgi-bin/honk-sysinfo'), 'settings exposes a token-free optional OpenWrt adapter endpoint');
+  await evaluate(`document.querySelector('.adapter-settings-card .btn-primary').click()`);
+  await until('system adapter probe succeeds', async () => (await text('.adapter-settings-card')).includes('已连接 · openwrt-router'), 8000);
   await sleep(250); await screenshot('09-settings-general-light.png');
   await evaluate(`Array.from(document.querySelectorAll('.settings-tabs button')).find(b => b.textContent.includes('订阅管理')).click()`);
   await until('providers loaded', async () => (await text('.providers-panel')).includes('airport'));
