@@ -3,9 +3,9 @@ import { computed } from 'vue'
 import { GitBranch } from 'lucide-vue-next'
 import { formatBytes, num } from '../utils/format'
 
-const props = defineProps<{ connections: any[]; names: Record<string, string> }>()
+const props = defineProps<{ connections: any[]; names: Record<string, string>; exitColors?: Record<string, string> }>()
 const W = 720, H = 252, TOP = 38, BOTTOM = 10
-const palette = ['var(--accent)', 'var(--up)', '#a78bfa', '#f4a340', '#e879a6', '#94a3b8']
+const palette = ['var(--chart-1)', 'var(--chart-3)', 'var(--chart-2)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)']
 const col = { source: { x: 8, w: 118 }, route: { x: 300, w: 116 }, exit: { x: 594, w: 118 } }
 
 function hostOf(addr: string) { const s = String(addr || ''); if (s.startsWith('[')) return s.slice(1, s.indexOf(']')) || s; const i = s.lastIndexOf(':'); return i > 0 ? s.slice(0, i) : s }
@@ -59,10 +59,12 @@ const sources = computed(() => makeColumn('source', col.source.x, col.source.w))
 const routes = computed(() => makeColumn('route', col.route.x, col.route.w))
 const exits = computed(() => makeColumn('exit', col.exit.x, col.exit.w))
 const routeColor = computed<Record<string, string>>(() => Object.fromEntries(routes.value.map((r, i) => [r.name, palette[i % palette.length]])))
+function exitColor(name: string, index: number) { return props.exitColors?.[name] || palette[(index + 1) % palette.length] }
 function anchor(list: { name: string; y: number; h: number }[], name: string) { const n = list.find(x => x.name === name); return n ? n.y + n.h / 2 : H / 2 }
 function ribbon(x1: number, y1: number, x2: number, y2: number) { const dx = (x2 - x1) * 0.5; return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}` }
 const ribbons = computed(() => flows.value.map((f, i) => {
-  const color = routeColor.value[f.route] || 'var(--accent)'
+  const exitIndex = Math.max(0, exits.value.findIndex(e => e.name === f.exit))
+  const color = exitColor(f.exit, exitIndex)
   const ratio = Math.sqrt(f.weight / maxWeight.value)
   const width = 2.6 + ratio * 13
   const sy = anchor(sources.value, f.source), ry = anchor(routes.value, f.route), ey = anchor(exits.value, f.exit)
@@ -72,7 +74,7 @@ const ribbons = computed(() => flows.value.map((f, i) => {
 
 <template>
   <div v-if="flows.length" class="flow-map">
-    <svg class="flow-svg" :viewBox="`0 0 ${W} ${H}`" role="img" aria-label="实时流量路径：来源设备到策略路由再到最终出口">
+    <svg class="flow-svg" :viewBox="`0 0 ${W} ${H}`" role="img" aria-label="实时流量路径：来源设备经策略路由到最终出口，出口颜色对应累计账本">
       <defs>
         <filter id="flowSoft" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="0.8" /></filter>
       </defs>
@@ -93,9 +95,9 @@ const ribbons = computed(() => flows.value.map((f, i) => {
       </g>
       <g v-for="n in sources" :key="'s' + n.name" class="flow-node-group"><title>{{ n.name }} · {{ n.count }} 条会话 · {{ formatBytes(n.weight) }}</title><rect class="flow-node" :x="n.x" :y="n.y" :width="n.w" :height="n.h" rx="9" /><circle :cx="n.x + n.w + 1" :cy="n.y + n.h / 2" r="2.6" fill="var(--accent)" /><text class="flow-node-label" :x="n.x + n.w / 2" :y="n.y + n.h / 2 + 3.6" text-anchor="middle">{{ short(n.name, 15) }}</text></g>
       <g v-for="n in routes" :key="'r' + n.name" class="flow-node-group"><title>{{ n.name }} · {{ n.count }} 条会话 · {{ formatBytes(n.weight) }}</title><rect class="flow-node route-node" :x="n.x" :y="n.y" :width="n.w" :height="n.h" rx="9" :style="{ stroke: routeColor[n.name] }" /><circle :cx="n.x - 1" :cy="n.y + n.h / 2" r="2.6" :fill="routeColor[n.name]" /><circle :cx="n.x + n.w + 1" :cy="n.y + n.h / 2" r="2.6" :fill="routeColor[n.name]" /><text class="flow-node-label" :x="n.x + n.w / 2" :y="n.y + n.h / 2 + 3.6" text-anchor="middle">{{ short(n.name, 14) }}</text></g>
-      <g v-for="n in exits" :key="'e' + n.name" class="flow-node-group"><title>{{ n.name }} · {{ n.count }} 条会话 · {{ formatBytes(n.weight) }}</title><circle :cx="n.x - 1" :cy="n.y + n.h / 2" r="2.6" fill="var(--up)" /><rect class="flow-node" :x="n.x" :y="n.y" :width="n.w" :height="n.h" rx="9" /><text class="flow-node-label" :x="n.x + n.w / 2" :y="n.y + n.h / 2 + 3.6" text-anchor="middle">{{ short(n.name, 15) }}</text></g>
+      <g v-for="(n, ni) in exits" :key="'e' + n.name" class="flow-node-group"><title>{{ n.name }} · {{ n.count }} 条会话 · {{ formatBytes(n.weight) }}</title><circle :cx="n.x - 1" :cy="n.y + n.h / 2" r="2.8" :fill="exitColor(n.name, ni)" /><rect class="flow-node exit-node" :x="n.x" :y="n.y" :width="n.w" :height="n.h" rx="9" :style="{ stroke: exitColor(n.name, ni) }" /><text class="flow-node-label" :x="n.x + n.w / 2" :y="n.y + n.h / 2 + 3.6" text-anchor="middle">{{ short(n.name, 15) }}</text></g>
     </svg>
-    <div class="flow-legend"><span v-for="r in routes" :key="r.name"><i :style="{ background: routeColor[r.name] }"></i>{{ r.name }} <small>{{ formatBytes(r.weight) }}</small></span><em>带宽 = 会话累计字节 · 动态虚线表示流量脉动 · 共 {{ formatBytes(totalBytes) }}</em></div>
+    <div class="flow-legend"><span v-for="(n, ni) in exits" :key="n.name"><i :style="{ background: exitColor(n.name, ni) }"></i>{{ n.name }} <small>{{ formatBytes(n.weight) }}</small></span><em>出口颜色与累计账本一致 · 带宽 = 会话累计字节 · 动态虚线表示流量脉动</em></div>
   </div>
   <div v-else class="empty flow-empty"><GitBranch :size="28" /><strong>当前没有活跃会话可以绘制路径</strong><span>有 TCP / UDP 连接时会实时显示 来源 → 策略 → 出口 的流量脉络。</span></div>
 </template>

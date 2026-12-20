@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { Activity, ArrowDown, ArrowRight, ArrowUp, Cpu, Gauge, MemoryStick, Network, RefreshCw, ServerCog, Waypoints, Wifi } from 'lucide-vue-next'
-import { apiGet, errorText } from '../api/client'
+import { Activity, ArrowDown, ArrowRight, ArrowUp, Cpu, Info, LoaderCircle, MemoryStick, Network, RefreshCw, ServerCog, ShieldCheck, Waypoints, Wifi } from 'lucide-vue-next'
+import { api, apiGet, errorText } from '../api/client'
 import { useAppStore } from '../stores/app'
 import { formatBytes, formatClock, formatDate, formatDuration, formatMs, formatRate, num, numOrNull, percent } from '../utils/format'
 import Sparkline from '../components/Sparkline.vue'
-import TrafficChart from '../components/TrafficChart.vue'
 import DonutChart from '../components/DonutChart.vue'
-import RingMeter from '../components/RingMeter.vue'
 import FlowMap from '../components/FlowMap.vue'
 
 const store = useAppStore()
@@ -25,15 +23,19 @@ const updatedAt = ref(0)
 const downHistory = ref<number[]>([])
 const upHistory = ref<number[]>([])
 const outboundLive = ref(false)
-const outboundEntries = ref<{ name: string; value: number }[]>([])
+const outboundEntries = ref<{ key: string; name: string; value: number; active: number; errors: number; totalConnections: number; kind: string }[]>([])
 const outboundRecent = ref<Record<string, number>>({})
 const outboundSince = ref<string | null>(null)
 const outboundLastAt = ref(0)
+const aiChecks = ref<{ service: string; domain: string; state: 'loading' | 'ok' | 'error'; outbound?: string; fallback?: boolean; error?: string }[]>([
+  { service: 'ChatGPT', domain: 'chatgpt.com', state: 'loading' }, { service: 'Claude', domain: 'claude.ai', state: 'loading' },
+  { service: 'Gemini', domain: 'gemini.google.com', state: 'loading' }, { service: 'OpenRouter', domain: 'openrouter.ai', state: 'loading' },
+])
 const prevOutbounds = new Map<string, number>()
 let prevAt = 0
 let prevSet = false
-const flowSamples = new Map<string, { name: string; samples: number[] }>()
-const colors = ['#5458e8', '#8b8dff', '#0ea5a4', '#f4a340', '#e879a6', '#9aa5bd']
+const flowSamples = new Map<string, { key: string; name: string; samples: number[] }>()
+const colors = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)']
 
 function noteError(message: string) { if (message && !errors.value.includes(message)) errors.value.push(message) }
 function clearError(message: string) { errors.value = errors.value.filter(e => e !== message) }
@@ -77,10 +79,10 @@ async function loadMemoryHistory() {
 }
 function bytesOf(row: any) { return num(row?.upload_bytes) + num(row?.download_bytes) }
 function terminalRows(rows: any[]) {
-  let terminals = rows.filter(r => r.kind === 'node' || r.kind === 'builtin')
-  if (!terminals.some(r => bytesOf(r) > 0)) terminals = rows.filter(r => bytesOf(r) > 0)
-  return terminals
+  // Honk documents kind/name as the unique key. Group rows repeat aggregate traffic, so only final exits count here.
+  return rows.filter(r => r.kind === 'node' || r.kind === 'builtin')
 }
+function ledgerKey(row: any) { return `${row.kind || ''}\0${row.name || ''}` }
 function displayName(row: any) { let name = row.name || '未知出站'; if (row.kind === 'builtin') { if (name === 'direct') name = '直连'; else if (name === 'block' || name === 'reject') name = '拦截' } return name }
 async function loadOutbounds() {
   if (document.hidden) return
@@ -89,28 +91,33 @@ async function loadOutbounds() {
     outboundRows.value = Array.isArray(data?.outbounds) ? data.outbounds : []
     outboundSince.value = data?.counter_since || null
     const rows = terminalRows(outboundRows.value)
-    const cumulative = new Map<string, number>()
-    for (const row of rows) { const bytes = bytesOf(row); if (bytes > 0) cumulative.set(displayName(row), (cumulative.get(displayName(row)) || 0) + bytes) }
-    outboundEntries.value = [...cumulative.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
+    const cumulative = new Map<string, { key: string; name: string; value: number; active: number; errors: number; totalConnections: number; kind: string }>()
+    for (const row of rows) {
+      const bytes = bytesOf(row); if (bytes <= 0) continue
+      const key = ledgerKey(row); const prev = cumulative.get(key)
+      if (prev) { prev.value += bytes; prev.active += num(row.active_connections); prev.errors += num(row.errors); prev.totalConnections += num(row.total_connections) }
+      else cumulative.set(key, { key, name: displayName(row), value: bytes, active: num(row.active_connections), errors: num(row.errors), totalConnections: num(row.total_connections), kind: row.kind })
+    }
+    outboundEntries.value = [...cumulative.values()].sort((a, b) => b.value - a.value)
     const now = Date.now()
     if (prevAt && prevSet) {
       const seen = new Set<string>()
       for (const row of rows) {
-        const key = `${row.kind}\0${row.name || ''}`; seen.add(key)
+        const key = ledgerKey(row); seen.add(key)
         if (!prevOutbounds.has(key)) continue
         const total = bytesOf(row), before = prevOutbounds.get(key) || 0
         const delta = total >= before ? total - before : Math.max(0, total)
-        let entry = flowSamples.get(key); if (!entry) { entry = { name: displayName(row), samples: [] }; flowSamples.set(key, entry) }
+        let entry = flowSamples.get(key); if (!entry) { entry = { key, name: displayName(row), samples: [] }; flowSamples.set(key, entry) }
         entry.name = displayName(row); entry.samples.push(delta); if (entry.samples.length > 12) entry.samples.shift()
       }
       for (const [key, entry] of flowSamples) { if (!seen.has(key)) { entry.samples.push(0); if (entry.samples.length > 12) entry.samples.shift() } }
       outboundLive.value = true
       const recent: Record<string, number> = {}
-      for (const entry of flowSamples.values()) { const delta = entry.samples[entry.samples.length - 1] || 0; if (delta > 0) recent[entry.name] = (recent[entry.name] || 0) + delta }
+      for (const entry of flowSamples.values()) { const delta = entry.samples[entry.samples.length - 1] || 0; if (delta > 0) recent[entry.key] = (recent[entry.key] || 0) + delta }
       outboundRecent.value = recent
       outboundLastAt.value = now
     }
-    prevOutbounds.clear(); for (const row of rows) prevOutbounds.set(`${row.kind}\0${row.name || ''}`, bytesOf(row))
+    prevOutbounds.clear(); for (const row of rows) prevOutbounds.set(ledgerKey(row), bytesOf(row))
     prevAt = now; prevSet = true
   } catch { /* optional */ }
 }
@@ -129,7 +136,7 @@ async function loadFlows() {
     entityNames.value = names
   } catch { /* flow map is optional */ }
 }
-async function loadAll() { loading.value = true; errors.value = []; await Promise.allSettled([loadRuntime(), loadHistory(), loadMemory(), loadMemoryHistory(), loadOutbounds(), loadNodes()]); await loadFlows(); loading.value = false }
+async function loadAll() { loading.value = true; errors.value = []; await Promise.allSettled([loadRuntime(), loadHistory(), loadMemory(), loadMemoryHistory(), loadOutbounds(), loadNodes()]); await loadFlows(); loading.value = false; void runAiChecks() }
 
 const lifecycle = computed(() => {
   const state = runtime.value?.lifecycle?.state
@@ -150,16 +157,63 @@ const historyCount = computed(() => historySamples.value.length)
 const lastHistory = computed(() => historySamples.value[historySamples.value.length - 1] || null)
 const outboundTotal = computed(() => outboundEntries.value.reduce((s, e) => s + e.value, 0))
 const outboundDisplay = computed(() => {
-  const entries = outboundEntries.value.slice(0, 5).map((e, i) => ({ ...e, color: colors[i], recent: outboundLive.value ? (outboundRecent.value[e.name] || 0) : null as number | null }))
+  const entries = outboundEntries.value.slice(0, 5).map((e, i) => ({ ...e, color: colors[i], recent: outboundLive.value ? (outboundRecent.value[e.key] || 0) : null as number | null }))
   if (outboundEntries.value.length > 5) {
     const rest = outboundEntries.value.slice(5)
-    entries.push({ name: `其他 ${rest.length} 个`, value: rest.reduce((s, e) => s + e.value, 0), color: colors[5], recent: outboundLive.value ? rest.reduce((s, e) => s + (outboundRecent.value[e.name] || 0), 0) : null })
+    entries.push({ key: '__others', name: `其他 ${rest.length} 个`, kind: 'mixed', value: rest.reduce((s, e) => s + e.value, 0), active: rest.reduce((s, e) => s + e.active, 0), errors: rest.reduce((s, e) => s + e.errors, 0), totalConnections: rest.reduce((s, e) => s + e.totalConnections, 0), color: colors[5], recent: outboundLive.value ? rest.reduce((s, e) => s + (outboundRecent.value[e.key] || 0), 0) : null })
   }
   return entries
 })
 const outboundLabel = computed(() => '累计流量')
 const outboundSubtitle = computed(() => outboundSince.value ? `累计起点 ${formatDate(outboundSince.value)} · 账本每 5 秒增量对比` : '自 Honk 计数起点累计 · 账本每 5 秒增量对比')
 const outboundChanged = computed(() => outboundDisplay.value.filter(item => (item.recent || 0) > 0).length)
+const runtimeCumulative = computed(() => num(runtime.value?.traffic?.bytes?.upload) + num(runtime.value?.traffic?.bytes?.download))
+const ledgerDifference = computed(() => runtimeCumulative.value - outboundTotal.value)
+const ledgerReconciled = computed(() => runtimeCumulative.value > 0 && outboundTotal.value > 0 && Math.abs(ledgerDifference.value) <= Math.max(262144, runtimeCumulative.value * 0.005))
+const ledgerReconcileText = computed(() => {
+  if (!runtimeCumulative.value || !outboundTotal.value) return ''
+  if (ledgerReconciled.value) return '已与 Honk 累计流量对账一致'
+  if (ledgerDifference.value > 0) return `运行累计比出站账本多 ${formatBytes(ledgerDifference.value)}，差额未归入最终出口`
+  return `出站账本比运行累计多 ${formatBytes(-ledgerDifference.value)}，两项采样时点不同`
+})
+const flowExitColors = computed<Record<string, string>>(() => Object.fromEntries(outboundEntries.value.map((e, i) => [e.name, colors[i] || colors[5]])))
+const exitAnalysis = computed(() => outboundEntries.value.map((entry, index) => {
+  const health = healthNodes.value.find(n => n.name === entry.name)
+  const direct = entry.kind === 'builtin' && entry.name === '直连'
+  const blocked = entry.kind === 'builtin' && entry.name === '拦截'
+  const state = direct ? 'native' : blocked ? 'blocked' : health?.state || 'idle'
+  const errorRate = entry.totalConnections > 0 ? entry.errors / entry.totalConnections * 100 : null
+  return {
+    ...entry, color: colors[index] || colors[5], latency: health?.latency ?? null, protocol: direct ? 'DIRECT' : blocked ? 'BLOCK' : health?.protocol || 'NODE',
+    state, stateLabel: direct ? '原生直连' : blocked ? '阻断' : state === 'great' || state === 'good' ? '链路健康' : state === 'slow' ? '延迟偏高' : state === 'bad' ? '延迟很高' : state === 'down' ? '不可用' : '尚未测速',
+    errorRate, share: outboundTotal.value > 0 ? entry.value / outboundTotal.value * 100 : 0,
+  }
+}))
+const splitActive = computed(() => {
+  const map = new Map<string, { name: string; count: number; bytes: number; rules: string[] }>()
+  for (const c of connections.value) {
+    let name = String(c.outbound || (Array.isArray(c.chain) && c.chain[0]) || 'direct')
+    name = name === 'direct' ? '直连' : ['block', 'reject', 'drop'].includes(name) ? '拦截' : (entityNames.value[name] || name)
+    let row = map.get(name); if (!row) { row = { name, count: 0, bytes: 0, rules: [] }; map.set(name, row) }
+    row.count += 1; row.bytes += num(c.upload_bytes) + num(c.download_bytes)
+    const expr = c.rule_expression || (c.rule_id ? `规则 ${c.rule_id}` : '未记录命中规则')
+    if (!row.rules.includes(expr)) row.rules.push(expr)
+  }
+  return [...map.values()].sort((a, b) => b.count - a.count || b.bytes - a.bytes)
+})
+function splitColor(name: string) { const i = splitActive.value.findIndex(r => r.name === name); return flowExitColors.value[name] || colors[i % colors.length] || colors[0] }
+async function runAiChecks() {
+  if (!store.can('routing_trace')) { aiChecks.value = aiChecks.value.map(c => ({ ...c, state: 'error', error: '当前 Honk 未声明 routing_trace' })); return }
+  await Promise.all(aiChecks.value.map(async (check, index) => {
+    try {
+      const data: any = await api('/api/v1/routing/trace', { method: 'POST', body: { input: { network: 'tcp', dst_port: 443, domain: check.domain }, resolve: 'none' } })
+      const ev = data?.evaluations?.[0]; const decision = ev?.decision
+      const outbound = typeof decision === 'object' ? (decision.outbound || decision.action) : (ev?.outbound || decision)
+      aiChecks.value[index] = { ...check, state: 'ok', outbound: outbound || '未决', fallback: Boolean(decision?.fallback ?? ev?.fallback) }
+    } catch (e) { aiChecks.value[index] = { ...check, state: 'error', error: errorText(e) } }
+  }))
+  aiChecks.value = [...aiChecks.value]
+}
 const healthNodes = computed(() => nodes.value.map(node => {
   const rows = Array.isArray(node.health) ? node.health.slice() : []
   rows.sort((a: any, b: any) => (Date.parse(b.observed_at || '') || 0) - (Date.parse(a.observed_at || '') || 0))
@@ -242,54 +296,91 @@ watch(() => store.refreshTick, () => void loadAll())
       </article>
     </section>
 
-    <section class="overview-bento">
-      <article class="panel panel-pad traffic-panel">
-        <div class="panel-head">
-          <div><span class="kicker">TRAFFIC TREND</span><h2>总流量趋势</h2><p class="sub">后端历史缓冲 {{ historyCount || '—' }} 个采样点 · 最近 5 分钟</p></div>
-          <div class="chart-legends"><span><i style="background:var(--accent)"></i>下载 <b>{{ formatRate(liveDownLast) }}</b></span><span><i style="background:var(--up)"></i>上传 <b>{{ formatRate(liveUpLast) }}</b></span></div>
+    <section class="overview-bento overview-reimagined">
+      <article class="panel panel-pad traffic-workbench">
+        <div class="panel-head traffic-head">
+          <div><span class="kicker">TRAFFIC DESTINATIONS · LEDGER + LIVE</span><h2>流量去向</h2><p class="sub">左边看累计账本落在哪个最终出口，右边看当前活跃会话实际怎么走；出口颜色两边对应。</p></div>
+          <div class="traffic-head-tags"><span class="tag accent">累计 {{ formatBytes(outboundTotal) }}</span><span class="tag">活跃 {{ connections.length }} 条</span></div>
         </div>
-        <TrafficChart :samples="historySamples" />
-      </article>
-
-      <article class="panel panel-pad resource-panel">
-        <div class="panel-head"><div><span class="kicker">RESOURCES</span><h2>Honk 进程资源</h2></div><span class="soft-icon"><Gauge :size="17" /></span></div>
-        <div class="cpu-row">
-          <RingMeter :value="cpu ?? NaN" label="单核 CPU" />
-          <div class="cpu-copy"><strong>{{ cpu === null ? '等待采样' : cpu?.toFixed(1) + '%' }}</strong><p>以单个 CPU 核心为 100%。这是 Honk 进程的占用，不是整机负载。</p></div>
+        <div class="traffic-workbench-grid">
+          <section class="ledger-zone">
+            <div class="zone-title"><span>累计账本</span><small>{{ outboundSubtitle }}</small></div>
+            <div v-if="outboundDisplay.length" class="ledger-visual">
+              <DonutChart :items="outboundDisplay.map(e => ({ name: e.name, value: e.value, color: e.color }))" :center-value="formatBytes(outboundTotal)" center-label="累计流量" />
+              <div class="ledger-note">
+                <span class="ledger-live"><i class="dot" :class="outboundLive ? 'good' : ''"></i>{{ !outboundLive ? '已建立累计基线' : outboundChanged ? `${outboundChanged} 个出口近 5 秒有新增` : '近 5 秒无新增，累计保留' }}</span>
+                <small v-if="outboundLastAt">账本刷新于 {{ formatClock(outboundLastAt) }}</small>
+                <div v-if="ledgerReconcileText" class="ledger-reconcile" :class="ledgerReconciled ? 'ok' : 'warn'"><b>{{ ledgerReconciled ? '对账一致' : '口径提示' }}</b><span>{{ ledgerReconcileText }}</span></div>
+              </div>
+            </div>
+            <div v-else class="empty compact"><Network :size="24" /><strong>还没有累计出站流量</strong><span>产生业务流量后，会按最终节点与直连累计并保留。</span></div>
+          </section>
+          <section class="flow-zone">
+            <div class="zone-title"><span>活跃会话路径</span><small>来源设备 → 策略路由 → 最终出口 · {{ connections.length }} 条会话 · 带宽按会话累计字节</small></div>
+            <FlowMap :connections="connections" :names="entityNames" :exit-colors="flowExitColors" />
+          </section>
         </div>
-        <div class="resource-facts">
-          <div><span>RSS 常驻内存</span><b>{{ formatBytes(rss) }}</b></div>
-          <div v-if="cgroup"><span>cgroup 当前 / 上限</span><b>{{ formatBytes(cgroup.current_bytes) }}<template v-if="hasCgroupLimit"> / {{ formatBytes(cgroup.limit_bytes) }}</template></b></div>
-          <div><span>运行时长</span><b>{{ uptime }}</b></div>
-          <div><span>最近采样</span><b>{{ updatedAt ? formatClock(updatedAt) : '—' }}</b></div>
-        </div>
-      </article>
-
-      <article class="panel panel-pad outbound-panel">
-        <div class="panel-head"><div><span class="kicker">OUTBOUND LEDGER</span><h2>出站流量分布</h2><p class="sub">{{ outboundSubtitle }}</p></div><span class="tag accent">{{ outboundLabel }}</span></div>
-        <div v-if="outboundDisplay.length" class="outbound-body">
-          <DonutChart :items="outboundDisplay.map(e => ({ name: e.name, value: e.value, color: e.color }))" :center-value="formatBytes(outboundTotal)" :center-label="outboundLabel" />
+        <div v-if="outboundDisplay.length" class="ledger-table-wrap">
           <div class="outbound-table">
-            <div class="outbound-thead"><span>最终出口</span><span>累计</span><span>占比</span><span>近 5 秒新增</span></div>
-            <div v-for="item in outboundDisplay" :key="item.name" class="outbound-trow" :class="{ changed: (item.recent || 0) > 0 }">
-              <span class="out-name"><i :style="{ background: item.color }"></i>{{ item.name }}</span>
+            <div class="outbound-thead"><span>最终出口</span><span>当前会话</span><span>累计流量</span><span>占比</span><span>近 5 秒新增</span></div>
+            <div v-for="item in outboundDisplay" :key="item.key" class="outbound-trow" :class="{ changed: (item.recent || 0) > 0 }">
+              <span class="out-name"><i :style="{ background: item.color }"></i><b>{{ item.name }}</b></span>
+              <small class="out-active"><i v-if="item.active > 0"></i>{{ item.active || '—' }}</small>
               <b>{{ formatBytes(item.value) }}</b>
               <small>{{ outboundTotal > 0 ? (item.value / outboundTotal * 100).toFixed(1) : '0.0' }}%</small>
               <em class="out-delta"><template v-if="item.recent === null">采样中…</template><template v-else-if="item.recent > 0"><i></i>+{{ formatBytes(item.recent) }}</template><template v-else>—</template></em>
             </div>
           </div>
+          <div v-if="outboundLive" class="outbound-foot"><span class="dot good"></span>本轮已刷新 {{ outboundChanged }} 个出口 · {{ formatClock(outboundLastAt) }} · 只累计 Honk 出站账本的 node / builtin 行，group 行是聚合视图不重复相加</div>
         </div>
-        <div v-else class="empty"><Network :size="24" /><strong>还没有累计出站流量</strong><span>产生业务流量后，会按最终节点与直连累计并保留。</span></div>
-        <div v-if="outboundLive && outboundDisplay.length" class="outbound-foot"><span class="dot good"></span>{{ outboundChanged ? `${outboundChanged} 个出口在最近 5 秒有新增` : '最近 5 秒没有新增流量，累计仍保留' }} · 刷新于 {{ formatClock(outboundLastAt) }}</div>
       </article>
+      <div class="overview-bottom-grid">
+        <article class="panel panel-pad exit-analysis-panel">
+          <div class="panel-head"><div><span class="kicker">EXIT LINK ANALYSIS</span><h2>出口链路分析</h2><p class="sub">延迟、健康、错误率与流量贡献放在一起看；直连单独列出，不用节点延迟冒充。</p></div><span class="tag accent">账本 × 观测</span></div>
+          <div v-if="exitAnalysis.length" class="exit-table">
+            <div class="exit-thead"><span>最终出口</span><span>链路状态</span><span>延迟</span><span>错误率</span><span>活跃</span><span>流量贡献</span></div>
+            <div v-for="item in exitAnalysis" :key="item.key" class="exit-row">
+              <span class="exit-name"><i :style="{ background: item.color }"></i><span><b>{{ item.name }}</b><small>{{ item.protocol.toUpperCase() }}<template v-if="item.totalConnections"> · {{ item.totalConnections }} 次连接</template></small></span></span>
+              <span class="exit-state" :class="item.state"><i></i>{{ item.stateLabel }}</span>
+              <b class="exit-lat" :class="item.state">{{ item.latency !== null ? formatMs(item.latency) : item.state === 'native' ? '—' : item.state === 'down' ? '超时' : '未测' }}</b>
+              <small class="exit-error" :class="{ warn: (item.errorRate || 0) > 0 }">{{ item.errorRate === null ? '—' : item.errorRate.toFixed(1) + '%' }}<em v-if="item.errors"> · {{ item.errors }} 次</em></small>
+              <small class="exit-active">{{ item.active || '—' }}</small>
+              <div class="exit-share"><div class="exit-bar"><i :style="{ width: Math.max(0, Math.min(100, item.share)) + '%', background: item.color }"></i></div><b>{{ item.share.toFixed(1) }}%</b></div>
+            </div>
+          </div>
+          <div v-else class="empty compact"><Network :size="24" /><strong>还没有可分析的出口</strong><span>产生流量并完成节点观测后，这里会关联健康状态与账本。</span></div>
+          <p class="analysis-foot"><Info :size="12" /> 健康与延迟取节点最近一次真实观测；错误率 = 该出口累计 errors / total_connections；流量贡献来自同一账本。分组行不参与计算。</p>
+        </article>
 
-      <article class="panel panel-pad flow-panel">
-        <div class="panel-head">
-          <div><span class="kicker">LIVE FLOW MAP</span><h2>实时流量路径</h2><p class="sub">来源设备 → 策略路由 → 最终出口 · {{ connections.length }} 条活跃会话 · 每 5 秒刷新</p></div>
-          <span class="tag accent">按会话累计字节排布</span>
-        </div>
-        <FlowMap :connections="connections" :names="entityNames" />
-      </article>
+        <article class="panel panel-pad ai-panel">
+          <div class="panel-head"><div><span class="kicker">AI ROUTING PRECHECK</span><h2>AI 服务分流预检</h2><p class="sub">Honk 会把连接交给哪个出口？</p></div><span class="tag">只读模拟</span></div>
+          <div class="ai-list">
+            <div v-for="check in aiChecks" :key="check.domain" class="ai-item" :class="check.state">
+              <span class="ai-mark">{{ check.service.slice(0, 2) }}</span>
+              <span class="ai-name"><b>{{ check.service }}</b><small>{{ check.domain }}:443</small></span>
+              <span v-if="check.state === 'loading'" class="ai-result loading"><LoaderCircle :size="12" class="spin" /> 预检中</span>
+              <span v-else-if="check.state === 'ok'" class="ai-result"><span class="outbound-badge" :class="['block', 'reject', 'drop'].includes(String(check.outbound).toLowerCase()) ? 'bad' : ['direct', 'allow'].includes(String(check.outbound).toLowerCase()) ? 'good' : 'accent'"><i></i>{{ check.outbound }}</span><small v-if="check.fallback">兜底</small></span>
+              <span v-else class="ai-result error" :title="check.error">不可预检</span>
+            </div>
+          </div>
+          <p class="ai-disclaimer"><ShieldCheck :size="13" /><span><b>这不是“AI 解锁检测”。</b> 它只调用 Honk 的离线 <code>routing/trace</code>，显示真实分流决定；不会探测出口 IP、地区限制、流媒体或账号可用性。</span></p>
+        </article>
+
+        <article class="panel panel-pad split-panel">
+          <div class="panel-head"><div><span class="kicker">LIVE ROUTING DECISIONS</span><h2>此刻分流态势</h2><p class="sub">{{ connections.length }} 条活跃会话的即时快照</p></div><span class="tag accent">实时</span></div>
+          <template v-if="splitActive.length">
+            <div class="split-meter" role="img" aria-label="活跃会话按策略路由分布"><i v-for="row in splitActive" :key="row.name" :style="{ width: (row.count / Math.max(1, connections.length) * 100) + '%', background: splitColor(row.name) }" :title="`${row.name} · ${row.count} 条`"></i></div>
+            <div class="split-list">
+              <div v-for="row in splitActive" :key="row.name" class="split-row">
+                <div class="split-row-head"><span class="split-name"><i :style="{ background: splitColor(row.name) }"></i><b>{{ row.name }}</b><small>{{ row.count }} 条</small></span><span class="split-bytes">{{ row.bytes > 0 ? formatBytes(row.bytes) : '字节未知' }}</span></div>
+                <div class="split-rules"><code v-for="rule in row.rules" :key="rule">{{ rule }}</code></div>
+              </div>
+            </div>
+          </template>
+          <div v-else class="empty compact"><Waypoints :size="24" /><strong>此刻没有活跃会话</strong><span>新连接建立后，会显示命中的规则和目标出口。</span></div>
+          <p class="analysis-foot"><Info :size="12" /> 来自活跃会话的 outbound 与 rule_expression；会话关闭即消失，不是累计规则命中排行。</p>
+        </article>
+      </div>
     </section>
     <div class="overview-stamp"><span class="dot good"></span>最后更新 {{ updatedAt ? formatClock(updatedAt) : '—' }} · 隐藏标签页时暂停轮询</div>
   </div>

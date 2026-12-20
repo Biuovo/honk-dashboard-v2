@@ -119,7 +119,6 @@ try {
   await until('wrong credentials error', async () => (await text('#login-error'))?.includes('不正确'));
   await evaluate(`(() => { const p = document.querySelector('#login-password'); p.value = 'correct horse battery'; p.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.login-form').requestSubmit(); })()`);
   await until('v2 overview live', async () => (await text('.hero-title-row h2')) === '运行中');
-  await until('traffic history rendered', () => evaluate(`!!document.querySelector('.traffic-chart svg')`), 18000);
   await until('memory card populated', async () => (await text('.kpi-grid')).includes('MB'));
   await clearToasts();
   await sleep(700);
@@ -127,12 +126,19 @@ try {
   assert((await text('.hero-chips')).includes('已运行'), 'hero shows meaningful runtime information');
   await until('live flow map rendered from active connections', async () => (await text('.flow-map'))?.includes('Proxy') && (await text('.flow-map'))?.includes('HK 01'), 10000);
   assert((await text('.hero-chips')).includes('节点健康 2/3'), 'node health is compacted into a single status chip instead of a large overview panel');
-  await until('cumulative outbound ledger rendered', async () => (await text('.outbound-panel')).includes('累计流量') && (await text('.outbound-panel')).includes('GB'), 10000);
-  assert(!(await text('.outbound-panel')).includes('滚动近') && await evaluate(`!document.querySelector('.health-panel')`), 'outbound distribution stays visible as cumulative ledger; oversized health panel is gone');
-  await until('per-outbound five-second deltas visible', async () => (await text('.outbound-panel')).includes('近 5 秒新增') && (await evaluate(`document.querySelectorAll('.outbound-trow.changed').length`)) > 0, 9000);
-  assert((await text('.outbound-foot')).includes('最近 5 秒有新增') && (await text('.outbound-foot')).includes('刷新于'), 'cumulative ledger explicitly highlights which final outbounds gained bytes in the last five seconds');
+  await until('unified cumulative destination ledger rendered', async () => (await text('.traffic-workbench')).includes('累计流量') && (await text('.traffic-workbench')).includes('GB'), 10000);
+  assert(await evaluate(`!document.querySelector('.traffic-panel') && !document.querySelector('.resource-panel') && !document.querySelector('.health-panel')`), 'meaningless total traffic trend and oversized health panel are gone');
+  await until('per-outbound five-second deltas visible', async () => (await text('.traffic-workbench')).includes('近 5 秒新增') && (await evaluate(`document.querySelectorAll('.outbound-trow.changed').length`)) > 0, 9000);
+  assert((await text('.outbound-foot')).includes('本轮已刷新') && (await text('.outbound-foot')).includes('只累计 Honk 出站账本'), 'cumulative ledger highlights final outbounds that gained bytes in the last five seconds');
+  await until('exit link analysis joined with health and ledger', async () => (await text('.exit-analysis-panel')).includes('出口链路分析') && (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 4, 10000);
+  assert((await text('.exit-analysis-panel')).includes('HK 01') && (await text('.exit-analysis-panel')).includes('链路健康') && (await text('.exit-analysis-panel')).includes('HK 01'), 'exit analysis combines real latency/health with cumulative traffic share');
+  await until('AI routing precheck finished for all services', async () => (await evaluate(`document.querySelectorAll('.ai-item .outbound-badge').length`)) === 4, 12000);
+  assert((await text('.ai-panel')).includes('这不是“AI 解锁检测”') && (await text('.ai-panel')).includes('ChatGPT') && (await text('.ai-panel')).includes('Claude'), 'AI panel honestly labels offline routing decisions rather than claiming unlock status');
+  await until('live split decisions populated', async () => (await evaluate(`document.querySelectorAll('.split-row').length`)) === 2 && (await text('.split-panel')).includes('dport(443)'), 10000);
+  assert((await text('.split-panel')).includes('直连') && (await text('.split-panel')).includes('Proxy'), 'split situation shows live outbound groups with matched rule expressions');
+  assert((await text('.ledger-reconcile')).includes('对账一致'), 'outbound ledger total reconciles with cumulative runtime traffic within sampling tolerance');
   await screenshot('01-overview-light.png');
-  await evaluate(`window.scrollTo(0, 520)`); await sleep(350); await screenshot('02-overview-insights-light.png'); await evaluate(`window.scrollTo(0, 0)`);
+  await evaluate(`window.scrollTo(0, 520)`); await sleep(350); await screenshot('02-overview-insights-light.png'); await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`); await sleep(350); await screenshot('02b-overview-bottom-light.png'); await evaluate(`window.scrollTo(0, 0)`);
 
   await evaluate(`document.querySelector('.rail-item[data-nav="proxies"]').click()`);
   await until('proxy groups loaded', async () => (await evaluate(`document.querySelectorAll('.group-v2').length`)) === 2);
