@@ -146,6 +146,17 @@ try {
   } else assert(await evaluate(`!document.querySelector('.ledger-reconcile')`), 'redundant reconciliation-success banner is hidden when routed ledger and runtime cumulative agree');
   const wheelWorks = await evaluate(`(() => { const el = document.querySelector('.ledger-shelf'); el.style.maxWidth = '380px'; const before = el.scrollLeft; el.dispatchEvent(new WheelEvent('wheel', { deltaY: 160, bubbles: true, cancelable: true })); const after = el.scrollLeft; el.style.removeProperty('max-width'); return after > before })()`);
   assert(wheelWorks, 'cumulative outbound shelf scrolls horizontally with mouse wheel when exits overflow');
+  await until('four live overview modules populated', async () => {
+    const counts = await evaluate(`({ modules: document.querySelectorAll('.overview-modules .ov-module').length, outbounds: document.querySelectorAll('.ov-outbounds .ov-outbound-row').length, sources: document.querySelectorAll('.ov-sources .ov-rank-row').length, targets: document.querySelectorAll('.ov-targets .ov-rank-row').length, nodes: document.querySelectorAll('.ov-health .ov-node-row').length })`);
+    return counts.modules === 4 && counts.outbounds === 4 && counts.sources === (process.env.EXPECT_MANY === '1' ? 11 : 2) && counts.targets === (process.env.EXPECT_MANY === '1' ? 24 : 3) && counts.nodes >= 1;
+  }, 12000);
+  const moduleGrid = await evaluate(`(() => { const grid = document.querySelector('.overview-modules'); return { cols: getComputedStyle(grid).gridTemplateColumns.split(' ').length, widths: Array.from(grid.querySelectorAll('.ov-module')).map(el => Math.round(el.getBoundingClientRect().width)), states: Array.from(grid.querySelectorAll('.ov-module-pill')).map(el => el.textContent.trim()) } })()`);
+  assert(moduleGrid.cols === 2 && moduleGrid.widths.length === 4 && moduleGrid.widths.every(w => w > 450), `desktop overview now renders a balanced two-column insight grid (${JSON.stringify(moduleGrid)})`);
+  assert((await text('.ov-outbounds')).includes('Auto') && (await text('.ov-outbounds')).includes('Proxy') && (await text('.ov-outbounds')).includes('直连') && (await text('.ov-outbounds')).includes('拦截') && (await text('.ov-outbounds')).includes('1 错误') && (await text('.ov-outbounds')).includes('策略组') && (await text('.ov-outbounds')).includes('内置'), 'outbound status module ranks routed outbounds and surfaces active connections, cumulative connections and errors');
+  assert((await text('.ov-sources')).includes('192.168.100.139') && (await text('.ov-sources')).includes('192.168.100.1') && (process.env.EXPECT_MANY === '1' ? (await text('.ov-sources')).includes('11 个来源') : (await text('.ov-sources')).includes('66.7%')), 'source module aggregates live connection sessions by endpoint, not by fabricated labels');
+  assert((process.env.EXPECT_MANY === '1' ? (await text('.ov-targets')).includes('emby.lan') : (await text('.ov-targets')).includes('www.google.com') && (await text('.ov-targets')).includes('dns.google') && (await text('.ov-targets')).includes('203.0.113.8')), 'target module aggregates by domain when known and falls back to destination IP');
+  assert((await text('.ov-health')).includes('67') && (await text('.ov-health')).includes('2 / 3 健康') && (await text('.ov-health')).includes('JP 02') && (await text('.ov-health')).includes('236 ms') && (await text('.ov-health')).includes('需要关注'), 'health module shows real node distribution and identifies the slow node with its measured latency');
+  assert((await evaluate(`parseFloat(getComputedStyle(document.querySelector('.ov-outbound-name b')).fontSize)`)) >= 13 && (await evaluate(`parseFloat(getComputedStyle(document.querySelector('.ov-health-score strong')).fontSize)`)) >= 27, 'new overview modules keep readable 13px+ rows and large health figures');
   await screenshot('01-overview-light.png');
   await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`); await sleep(350); await screenshot('02-overview-bottom-light.png'); await evaluate(`window.scrollTo(0, 0)`);
 
@@ -228,8 +239,9 @@ try {
   await evaluate(`document.querySelector('#theme-toggle').click()`); await sleep(100); await evaluate(`document.querySelector('#theme-toggle').click()`);
   await until('dark theme applied', async () => (await evaluate(`document.documentElement.dataset.theme`)) === 'dark');
   await evaluate(`document.querySelector('.rail-item[data-nav="overview"]').click()`);
-  await until('dark overview rendered', async () => (await text('.hero-title-row h2')) === '运行中');
+  await until('dark overview modules rendered', async () => (await text('.hero-title-row h2')) === '运行中' && (await evaluate(`document.querySelectorAll('.ov-outbound-row').length`)) === 4 && (await evaluate(`document.querySelectorAll('.ov-health .ov-node-row').length`)) >= 1, 12000);
   await clearToasts(); await sleep(500); await screenshot('10-overview-dark.png');
+  await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`); await sleep(350); await screenshot('10c-overview-modules-dark.png'); await evaluate(`window.scrollTo(0, 0)`);
   await evaluate(`document.querySelector('.rail-item[data-nav="proxies"]').click()`); await until('dark proxies rendered', async () => (await evaluate(`document.querySelectorAll('.group-v2').length`)) === 2); await sleep(350); await screenshot('11-proxies-dark.png');
 
   // Mobile layout in light mode.
@@ -246,6 +258,7 @@ try {
   assert(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth + 1`), 'mobile overview has no horizontal page overflow');
   assert(await visible('.mobile-dock'), 'mobile shows bottom navigation dock');
   await screenshot('13-mobile-overview.png');
+  await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`); await sleep(350); await screenshot('13b-mobile-overview-modules.png'); await evaluate(`window.scrollTo(0, 0)`);
   await evaluate(`document.querySelector('.dock-item[data-nav="proxies"]').click()`); await until('mobile proxies rendered', async () => (await evaluate(`document.querySelectorAll('.group-v2').length`)) === 2); await sleep(350);
   assert(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth + 1`), 'mobile proxies fit without page overflow');
   await screenshot('14-mobile-proxies.png');
