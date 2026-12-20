@@ -32,9 +32,11 @@ trap cleanup EXIT INT TERM
 
 if [ -d "$DEST" ]; then cp -a "$DEST" "$BACKUP/honk-dashboard"; fi
 rm -rf "$DEST/assets"
+rm -rf "$DEST/icons" "$DEST/flags"
 cp "$SOURCE_DIR/index.html" "$DEST/index.html"
 cp "$SOURCE_DIR/sha256.js" "$DEST/sha256.js"
 cp -R "$SOURCE_DIR/assets" "$DEST/assets"
+if [ -d "$SOURCE_DIR/icons" ]; then cp -R "$SOURCE_DIR/icons" "$DEST/icons"; fi
 find "$DEST" -type f -exec chmod 0644 {} +
 say "已安装 Honk Dashboard v2 到 $DEST"
 

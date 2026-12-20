@@ -254,3 +254,27 @@ html[data-theme="light"] .hero-ping { background: var(--good); box-shadow: 0 0 0
   .proxy-masonry .member-row.member-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .proxy-masonry .group-panel { padding: 11px 12px 10px; }
 }
+
+/* Traffic destinations: wheel-driven horizontal shelf of routed outbounds. All exits stay present; none collapse into "Other". */
+.ledger-shelf { display: flex; gap: 10px; min-width: 0; padding: 4px 3px 10px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; cursor: grab; outline: none; }
+.ledger-shelf:active { cursor: grabbing; }
+.ledger-shelf:focus-visible { box-shadow: 0 0 0 2px var(--accent-ring); border-radius: 12px; }
+.ledger-card { --card-color: var(--chart-1); position: relative; display: flex; flex-direction: column; flex: 0 0 178px; min-height: 152px; padding: 13px 13px 10px; border: 1px solid color-mix(in srgb, var(--card-color) 22%, var(--line)); border-radius: 14px; background: linear-gradient(152deg, color-mix(in srgb, var(--card-color) 8%, var(--surface)), var(--surface) 60%); scroll-snap-align: start; transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
+.ledger-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--card-color) 46%, var(--line)); box-shadow: var(--shadow-sm); }
+.ledger-card.changed { border-color: color-mix(in srgb, var(--good) 40%, var(--line)); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--good) 72%, transparent); }
+.ledger-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ledger-card-head > i { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; }
+.ledger-card-head > b { color: var(--text-2); font-size: 14px; font-weight: 720; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ledger-card-head > small { margin-left: auto; color: var(--muted); font-size: 11.5px; font-weight: 620; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ledger-card > strong { display: block; margin-top: 15px; color: var(--text); font-size: 24px; line-height: 1.1; font-weight: 760; letter-spacing: -.035em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ledger-card-bar { height: 5px; margin-top: 10px; border-radius: 99px; background: color-mix(in srgb, var(--surface-3) 76%, transparent); overflow: hidden; }
+.ledger-card-bar > i { display: block; height: 100%; border-radius: inherit; min-width: 3px; transition: width .35s ease; }
+.ledger-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-top: auto; padding-top: 10px; color: var(--muted); font-size: 11.5px; }
+.ledger-card-foot .out-delta { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; font-style: normal; font-weight: 650; white-space: nowrap; }
+.ledger-card.changed .ledger-card-foot .out-delta { color: var(--good); }
+.ledger-card-foot .out-delta > i { width: 5px; height: 5px; border-radius: 50%; background: var(--good); }
+@media (max-width: 760px) {
+  .ledger-shelf { padding-bottom: 8px; }
+  .ledger-card { flex-basis: 164px; min-height: 144px; padding: 12px 11px 9px; }
+  .ledger-card > strong { font-size: 22px; margin-top: 12px; }
+}

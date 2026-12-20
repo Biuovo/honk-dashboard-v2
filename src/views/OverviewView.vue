@@ -27,6 +27,8 @@ const outboundEntries = ref<{ key: string; name: string; value: number; active: 
 const outboundRecent = ref<Record<string, number>>({})
 const outboundSince = ref<string | null>(null)
 const outboundLastAt = ref(0)
+const ledgerScroller = ref<HTMLElement | null>(null)
+function wheelLedger(event: WheelEvent) { const el = ledgerScroller.value; if (!el) return; const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX; if (!delta) return; event.preventDefault(); el.scrollLeft += delta }
 const serviceDefs = [
   // Domestic group
   { key: 'wechat', name: '微信', domain: 'weixin.qq.com', domains: ['weixin.qq.com', 'wechat.com', 'qq.com'], region: 'domestic', icon: 'wechat', tone: 'good' },
@@ -435,13 +437,12 @@ watch(() => store.refreshTick, () => void loadAll())
             <div class="zone-title"><span>累计构成</span></div>
             <div v-if="outboundDisplay.length" class="ledger-visual">
               <DonutChart :items="outboundDisplay.map(e => ({ name: e.name, value: e.value, color: e.color }))" :center-value="formatBytes(outboundTotal)" center-label="累计流量" />
-              <div class="ledger-list">
-                <div class="ledger-row ledger-row-head"><span>路由出口</span><span>累计</span><span>占比</span><span>近 5 秒</span></div>
-                <div v-for="item in outboundDisplay" :key="item.key" class="ledger-row" :class="{ changed: (item.recent || 0) > 0 }">
-                  <span class="out-name"><i :style="{ background: item.color }"></i><b>{{ item.name }}</b></span>
-                  <b>{{ formatBytes(item.value) }}</b>
-                  <small>{{ outboundTotal > 0 ? (item.value / outboundTotal * 100).toFixed(1) : '0.0' }}%</small>
-                  <em class="out-delta"><template v-if="item.recent === null">采样中…</template><template v-else-if="item.recent === undefined">无法归因</template><template v-else-if="item.recent > 0"><i></i>+{{ formatBytes(item.recent) }}</template><template v-else>—</template></em>
+              <div ref="ledgerScroller" class="ledger-shelf" tabindex="0" aria-label="路由出口累计流量，可用鼠标滚轮横向浏览" @wheel="wheelLedger">
+                <div v-for="item in outboundDisplay" :key="item.key" class="ledger-card" :class="{ changed: (item.recent || 0) > 0 }" :style="{ '--card-color': item.color }">
+                  <div class="ledger-card-head"><i :style="{ background: item.color }"></i><b>{{ item.name }}</b><small>{{ outboundTotal > 0 ? (item.value / outboundTotal * 100).toFixed(1) : '0.0' }}%</small></div>
+                  <strong>{{ formatBytes(item.value) }}</strong>
+                  <div class="ledger-card-bar"><i :style="{ width: Math.max(0, Math.min(100, outboundTotal > 0 ? item.value / outboundTotal * 100 : 0)) + '%', background: item.color }"></i></div>
+                  <div class="ledger-card-foot"><span>近 5 秒</span><em class="out-delta"><template v-if="item.recent === null">采样中…</template><template v-else-if="item.recent === undefined">无法归因</template><template v-else-if="item.recent > 0"><i></i>+{{ formatBytes(item.recent) }}</template><template v-else>—</template></em></div>
                 </div>
               </div>
             </div>
