@@ -146,7 +146,8 @@ class MockHonkState:
         cpu = round(3.1 + 1.35 * math.sin(sample * 0.55) + 0.45 * math.sin(sample * 0.21), 2)
         # Runtime totals and the terminal rows of the outbound ledger share one accounting lifetime.
         total_up = sum(pair[0] for pair in self.outbound_totals.values())
-        total_down = sum(pair[1] for pair in self.outbound_totals.values())
+        # Optional fixture: simulate Honk runtime traffic that its per-outbound ledger cannot attribute to a leaf.
+        total_down = sum(pair[1] for pair in self.outbound_totals.values()) + int(os.environ.get("HONK_MOCK_EXTRA_UNATTRIBUTED", "0"))
         return {"observed_at": "2026-12-20T02:00:00Z", "instance_id": "test-instance", "mode": "rule", "lifecycle": {"state": "running", "started_at": "2026-12-20T01:00:00Z", "uptime_seconds": "3600"}, "generation": {"active_id": self.generation, "config_revision": self.revision, "state": "active", "activated_at": "2026-12-20T01:30:00Z"}, "datapath": {"kind": "ebpf", "state": "active", "visibility": "partial", "ebpf": {"backend": "real", "programs": "loaded", "hooks": "attached", "routing": {"state": "published", "generation_id": self.generation}, "health": "healthy", "last_error": None, "checked_at": "2026-12-20T02:00:00Z"}}, "traffic": {"scope": "visible", "observed_by": "mixed", "counter_since": "2026-12-20T01:00:00Z", "sampled_at": "2026-12-20T02:00:00Z", "connections": {"tcp": len(self.connections["tcp"]), "udp": len(self.connections["udp"]), "total": len(self.connections["tcp"]) + len(self.connections["udp"])}, "bytes": {"upload": str(total_up), "download": str(total_down)}, "rates": {"window_seconds": 1, "upload_bytes_per_second": str(up_rate), "download_bytes_per_second": str(down_rate)}}, "process": {"pid": 1234, "cpu_percent": cpu}, "last_reload": None, "degradations": []}
 
     def config_snapshot(self):

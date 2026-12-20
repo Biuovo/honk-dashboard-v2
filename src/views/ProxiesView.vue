@@ -21,11 +21,57 @@ const busy = ref<Set<string>>(new Set())
 const pendingMember = ref('')
 const probeSamples = ref(new Map<string, Observation>())
 const lastProbeAt = ref(new Map<string, number>())
+const iconFailed = ref<Set<string>>(new Set())
 let timer: ReturnType<typeof setInterval> | undefined
 let queryTimer: ReturnType<typeof setTimeout> | undefined
 
 const nodeMap = computed(() => new Map(nodes.value.map(n => [n.id, n])))
 const policyLabel: Record<string, string> = { selector: '手动选择', urltest: '自动 · 最快节点', fallback: '故障回退', loadbalance: '负载均衡', score: '自动 · Score', fixed: '固定选择' }
+const policyTone: Record<string, string> = { selector: 'pine', fixed: 'pine', urltest: 'iris', fallback: 'gold', loadbalance: 'foam', score: 'rose' }
+const REGIONS: { code: string; label: string; match: RegExp }[] = [
+  { code: 'hk', label: '香港', match: /hong\s*kong|hongkong|香港|🇭🇰|\bhk\b|\bhkg\b|\bhk(?=\d)/i },
+  { code: 'sg', label: '新加坡', match: /singapore|新加坡|狮城|🇸🇬|\bsg\b|\bsg(?=\d)/i },
+  { code: 'jp', label: '日本', match: /japan|tokyo|osaka|日本|东京|大阪|🇯🇵|\bjp\b|\bjp(?=\d)/i },
+  { code: 'tw', label: '台湾', match: /taiwan|taipei|台湾|臺灣|台北|🇹🇼|\btw\b|\btw(?=\d)/i },
+  { code: 'kr', label: '韩国', match: /korea|seoul|韩国|南韩|首尔|🇰🇷|\bkr\b|\bkr(?=\d)/i },
+  { code: 'us', label: '美国', match: /united\s*states|america|美国|美西|美东|洛杉矶|圣何塞|西雅图|纽约|硅谷|🇺🇸|\bus\b|\busa\b|\bus(?=\d)/i },
+  { code: 'gb', label: '英国', match: /united\s*kingdom|england|london|英国|伦敦|🇬🇧|\buk\b|\bgb\b|\buk(?=\d)/i },
+  { code: 'de', label: '德国', match: /germany|frankfurt|德国|法兰克福|🇩🇪|\bde\b|\bde(?=\d)/i },
+  { code: 'fr', label: '法国', match: /france|paris|法国|巴黎|🇫🇷|\bfr\b|\bfr(?=\d)/i },
+  { code: 'nl', label: '荷兰', match: /netherlands|holland|amsterdam|荷兰|阿姆斯特丹|🇳🇱|\bnl\b|\bnl(?=\d)/i },
+  { code: 'ca', label: '加拿大', match: /canada|toronto|vancouver|加拿大|多伦多|温哥华|🇨🇦|\bca\b|\bca(?=\d)/i },
+  { code: 'au', label: '澳大利亚', match: /australia|sydney|澳洲|澳大利亚|悉尼|🇦🇺|\bau\b|\bau(?=\d)/i },
+  { code: 'fi', label: '芬兰', match: /finland|helsinki|芬兰|赫尔辛基|🇫🇮|\bfi\b|\bfi(?=\d)/i },
+  { code: 'se', label: '瑞典', match: /sweden|stockholm|瑞典|斯德哥尔摩|🇸🇪|\bse\b|\bse(?=\d)/i },
+  { code: 'ch', label: '瑞士', match: /switzerland|zurich|瑞士|苏黎世|🇨🇭|\bch\b|\bch(?=\d)/i },
+  { code: 'tr', label: '土耳其', match: /turkey|türkiye|turkiye|istanbul|土耳其|伊斯坦布尔|🇹🇷|\btr\b|\btr(?=\d)/i },
+  { code: 'in', label: '印度', match: /india|mumbai|印度|孟买|🇮🇳|\bin\b|\bin(?=\d)/i },
+  { code: 'ae', label: '阿联酋', match: /emirates|dubai|阿联酋|迪拜|🇦🇪|\bae\b|\bae(?=\d)/i },
+  { code: 'my', label: '马来西亚', match: /malaysia|吉隆坡|马来西亚|🇲🇾|\bmy\b|\bmy(?=\d)/i },
+  { code: 'th', label: '泰国', match: /thailand|bangkok|泰国|曼谷|🇹🇭|\bth\b|\bth(?=\d)/i },
+  { code: 'vn', label: '越南', match: /vietnam|河内|胡志明|越南|🇻🇳|\bvn\b|\bvn(?=\d)/i },
+  { code: 'id', label: '印度尼西亚', match: /indonesia|jakarta|印尼|印度尼西亚|雅加达|🇮🇩|\bid\b|\bid(?=\d)/i },
+  { code: 'nz', label: '新西兰', match: /new\s*zealand|auckland|新西兰|奥克兰|🇳🇿|\bnz\b|\bnz(?=\d)/i },
+]
+function regionForText(text: string) { return REGIONS.find(r => r.match.test(text || '')) || null }
+function regionForNode(node: any) { return node ? regionForText(`${node.name || ''} ${node.server || ''}`) : null }
+function regionForMember(member: any) { const node = nodeMap.value.get(member.id); return node ? regionForNode(node) : regionForText(member.name || '') }
+function flagSrc(code: string) { return `./flags/${code}.svg` }
+function monogram(name: string) { return String(name || '?').replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, '').slice(0, 2).toUpperCase() || '?' }
+function protocolOf(member: any) { if (member.kind === 'group') return 'GROUP'; return String(nodeMap.value.get(member.id)?.protocol || (member.kind === 'builtin' ? member.kind : 'node')).toUpperCase() }
+function protocolIcon(protocol: string) { const p = String(protocol || '').toLowerCase(); if (p === 'trojan') return ShieldCheck; if (['hysteria2', 'tuic', 'hysteria'].includes(p)) return Zap; if (['vless', 'vmess'].includes(p)) return Activity; if (['ss', 'shadowsocks', 'ss2022'].includes(p)) return Server; if (p === 'group') return Layers3; return Network }
+function protocolTone(protocol: string) { const p = String(protocol || '').toLowerCase(); if (p === 'trojan') return 'iris'; if (['hysteria2', 'tuic', 'hysteria'].includes(p)) return 'gold'; if (['vless', 'vmess'].includes(p)) return 'pine'; if (['ss', 'shadowsocks', 'ss2022'].includes(p)) return 'rose'; if (p === 'group') return 'foam'; return 'neutral' }
+function groupIconUrl(group: any) { const raw = typeof group?.icon === 'string' ? group.icon.trim() : ''; return /^(https?:\/\/|data:image\/)/i.test(raw) && !iconFailed.value.has(group.id) ? raw : '' }
+function failGroupIcon(id: string) { iconFailed.value = new Set(iconFailed.value).add(id) }
+function policyKinds(group: any) { return ['selector', 'fixed', 'urltest', 'fallback', 'loadbalance', 'score'].includes(group?.policy?.kind) ? group.policy.kind : 'selector' }
+function groupGlyph(group: any) { const kind = policyKinds(group); return kind === 'urltest' ? Zap : kind === 'fallback' ? RotateCcw : kind === 'loadbalance' ? Network : kind === 'score' ? Gauge : ShieldCheck }
+function selectedMember(group: any) { const id = selectedTcp(group)?.member_id; return (group.members || []).find((m: any) => m.id === id) || null }
+function selectedRow(group: any) { return rowsFor(group).find(row => row.selected) || null }
+function selectedNode(group: any) { const id = selectedTcp(group)?.member_id; return id ? nodeMap.value.get(id) || null : null }
+function latencyMeta(info: Observation | null | undefined) { const cls = latencyClass(info); return { cls, label: cls === 'great' ? '极快' : cls === 'good' ? '良好' : cls === 'slow' ? '偏高' : cls === 'bad' ? '很慢' : cls === 'down' ? '不可用' : '未测', width: cls === 'great' ? 94 : cls === 'good' ? 74 : cls === 'slow' ? 48 : cls === 'bad' ? 28 : cls === 'down' ? 14 : 8 } }
+function memberFlagSrc(member: any) { const region = regionForMember(member || {}); return region ? flagSrc(region.code) : '' }
+function nodeFlagSrc(node: any) { const region = regionForNode(node); return region ? flagSrc(region.code) : '' }
+function nodeGroups(node: any) { return (node.group_ids || []).map((id: string) => groups.value.find((g: any) => g.id === id)?.name).filter(Boolean).slice(0, 3) }
 function policyText(group: any) { return policyLabel[group?.policy?.kind] || group?.policy?.native || group?.policy?.kind || '策略组' }
 function isManual(group: any) { const c = group.capabilities || {}; return Boolean(c.can_select) || ['selector', 'fixed'].includes(group?.policy?.kind) }
 function canSelect(group: any) { const c = group.capabilities || {}; return Boolean(c.can_select || c.can_override) }
@@ -66,8 +112,8 @@ function rowsFor(group: any): MemberRow[] {
     return { member, info, latency, tier: sortTier(info), index, selected: Boolean(tcp && tcp.member_id === member.id), pinned }
   }).sort((a: MemberRow, b: MemberRow) => a.tier !== b.tier ? a.tier - b.tier : a.latency !== null && b.latency !== null && a.latency !== b.latency ? a.latency - b.latency : a.index - b.index)
 }
-function latencyClass(info: Observation | null) { if (!info || info.state === 'idle' || !info.state) return 'idle'; if (info.state === 'healthy' && info.latency_ms !== null) return info.latency_ms <= 100 ? 'great' : info.latency_ms <= 200 ? 'good' : info.latency_ms <= 400 ? 'slow' : 'bad'; if (['unavailable', 'error'].includes(info.state)) return 'down'; return 'idle' }
-function latencyText(info: Observation | null) { if (info?.state === 'healthy' && info.latency_ms !== null) return formatMs(info.latency_ms); if (['unavailable', 'error'].includes(info?.state || '')) return '超时'; return '未测' }
+function latencyClass(info: Observation | null | undefined) { if (!info || info.state === 'idle' || !info.state) return 'idle'; if (info.state === 'healthy' && info.latency_ms !== null) return info.latency_ms <= 100 ? 'great' : info.latency_ms <= 200 ? 'good' : info.latency_ms <= 400 ? 'slow' : 'bad'; if (['unavailable', 'error'].includes(info.state)) return 'down'; return 'idle' }
+function latencyText(info: Observation | null | undefined) { if (info?.state === 'healthy' && info.latency_ms !== null) return formatMs(info.latency_ms); if (['unavailable', 'error'].includes(info?.state || '')) return '超时'; return '未测' }
 function nodeTier(node: any) { const info = pickNodeObservation(node); return { info, tier: sortTier(info), latency: info?.state === 'healthy' ? info.latency_ms : null } }
 const sortedNodes = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -201,34 +247,52 @@ watch(() => store.refreshTick, () => void loadAll())
       <div v-if="!groups.length && loading" class="panel empty"><RefreshCw :size="24" class="spin" /><strong>正在读取策略组…</strong></div>
       <div v-else-if="!groups.length" class="panel empty"><Layers3 :size="26" /><strong>没有可显示的节点组</strong><span>请确认 Honk 配置中定义了 group，或当前会话有权限读取。</span></div>
       <div v-else class="proxy-groups stagger">
-        <article v-for="group in groups" :key="group.id" class="panel group-v2">
+        <article v-for="group in groups" :key="group.id" class="panel group-v2 group-deck" :class="'tone-' + (policyTone[policyKinds(group)] || 'pine')">
           <header class="group-head-v2">
             <div class="group-identity">
-              <span class="group-glyph" :class="{ manual: isManual(group) }"><ShieldCheck v-if="isManual(group)" :size="18" /><Zap v-else :size="18" /></span>
-              <div><div class="group-title-line"><h2>{{ group.name }}</h2><span class="policy-chip" :class="{ manual: isManual(group) }">{{ policyText(group) }}</span></div>
-              <p class="group-current">当前出口：<b>{{ selectedTcp(group)?.member_id ? memberName(group, selectedTcp(group).member_id) : '由策略决定' }}</b><span v-if="isPinned(group)" class="pin-tag"><i></i>手动固定</span></p></div>
+              <span class="group-glyph" :class="policyKinds(group)">
+                <img v-if="groupIconUrl(group)" :src="groupIconUrl(group)" alt="" @error="failGroupIcon(group.id)" />
+                <component v-else :is="groupGlyph(group)" :size="20" />
+              </span>
+              <div><div class="group-title-line"><h2>{{ group.name }}</h2><span class="policy-chip" :class="policyKinds(group)">{{ policyText(group) }}</span></div>
+              <p class="group-current">{{ (group.members || []).length }} 个成员 · <b>{{ (group.members || []).length }} 条候选路径</b><span v-if="isPinned(group)" class="pin-tag"><i></i>手动固定</span></p></div>
             </div>
             <div class="group-actions">
-              <span class="group-members-count">{{ (group.members || []).length }} 个成员 · 延迟升序</span>
+              <span class="group-members-count"><Activity :size="12" />延迟升序</span>
               <button class="btn btn-sm probe-btn" type="button" :disabled="probing.has(group.id) || !probeSetup()" :title="!probeSetup() ? '当前 Honk 没有声明可用的探测能力' : '通过 Honk 原生 HTTP 探测测量全部成员'" @click="probeGroup(group)"><Zap :size="13" :class="{ spin: probing.has(group.id) }" />{{ probing.has(group.id) ? '测速中…' : '一键测速' }}</button>
               <button v-if="isPinned(group) && group.capabilities?.can_override" class="btn btn-sm" type="button" :disabled="busy.has(group.id)" @click="clearOverride(group)"><RotateCcw :size="13" />恢复自动</button>
             </div>
           </header>
-          <div class="member-row">
-            <button v-for="row in rowsFor(group)" :key="row.member.id" type="button" class="member-pill" :class="{ selected: row.selected, pinned: row.selected && row.pinned, pending: pendingMember === `${group.id}\0${row.member.id}` }" :disabled="busy.has(group.id) || !canSelect(group)" :title="row.member.name" @click="selectMember(group, row)">
-              <span v-if="row.selected" class="member-tick"><Check v-if="!row.pinned" :size="12" :stroke-width="3" /><i v-else></i></span>
-              <span v-if="pendingMember === `${group.id}\0${row.member.id}`" class="spinner-mini"></span>
-              <span class="member-label">{{ row.member.name }}</span>
-              <span v-if="row.member.kind === 'group'" class="tag">组</span>
-              <span v-else class="member-latency" :class="latencyClass(row.info)">{{ latencyText(row.info) }}</span>
-            </button>
+          <div class="group-stage">
+            <section class="route-spotlight">
+              <span class="stage-kicker">CURRENT EXIT · 当前出口</span>
+              <div class="route-main">
+                <span class="route-flag region-badge">
+                  <img v-if="memberFlagSrc(selectedMember(group))" :src="memberFlagSrc(selectedMember(group))" alt="" />
+                  <span v-else>{{ monogram(selectedMember(group)?.name || group.name) }}</span>
+                </span>
+                <div class="route-copy"><strong>{{ selectedMember(group)?.name || '由策略决定' }}</strong><small><component :is="protocolIcon(protocolOf(selectedMember(group) || {}))" :size="11" />{{ selectedMember(group) ? protocolOf(selectedMember(group)) : 'POLICY' }} · {{ regionForMember(selectedMember(group) || {})?.label || policyText(group) }}</small></div>
+              </div>
+              <div class="route-bottom"><span class="route-lat" :class="latencyClass(selectedRow(group)?.info)">{{ latencyText(selectedRow(group)?.info) }}</span><small>最近实测延迟</small><div class="route-quality"><i :class="latencyClass(selectedRow(group)?.info)" :style="{ width: latencyMeta(selectedRow(group)?.info).width + '%' }"></i></div></div>
+            </section>
+            <div class="member-row member-deck">
+              <button v-for="row in rowsFor(group)" :key="row.member.id" type="button" class="member-pill member-card" :class="{ selected: row.selected, pinned: row.selected && row.pinned, pending: pendingMember === `${group.id}\0${row.member.id}` }" :disabled="busy.has(group.id) || !canSelect(group)" :title="row.member.name + ' · ' + latencyText(row.info)" @click="selectMember(group, row)">
+                <span class="member-flag region-badge"><img v-if="memberFlagSrc(row.member)" :src="memberFlagSrc(row.member)" alt="" /><component v-else-if="row.member.kind === 'group'" :is="Layers3" :size="15" /><span v-else>{{ monogram(row.member.name) }}</span></span>
+                <span class="member-copy"><span class="member-label">{{ row.member.name }}</span><small><component :is="protocolIcon(protocolOf(row.member))" :size="10" />{{ protocolOf(row.member) }}</small></span>
+                <span class="member-tail">
+                  <span v-if="pendingMember === `${group.id}\0${row.member.id}`" class="spinner-mini"></span>
+                  <span v-else-if="row.selected" class="member-tick checked"><Check v-if="!row.pinned" :size="11" :stroke-width="3" /><i v-else></i></span>
+                  <span class="member-latency" :class="latencyClass(row.info)">{{ latencyText(row.info) }}</span>
+                </span>
+              </button>
+            </div>
           </div>
           <footer class="group-foot-v2">
             <span v-if="probing.has(group.id)">正在通过 Honk 原生探测测量成员延迟，完成后自动更新排序…</span>
             <span v-else-if="!canSelect(group)">当前组只读，由后端策略管理。</span>
             <span v-else-if="isPinned(group)">已固定到当前节点；自动策略暂时不会自行切换，直到恢复自动选择或重载配置。</span>
             <span v-else-if="group.capabilities?.can_override && !group.capabilities?.can_select">自动策略组：点击节点会固定为出口，点击“恢复自动”交还给策略。</span>
-            <span v-else>点击成员立即切换 TCP / UDP 选择，无需重启 Honk。</span>
+            <span v-else>点击候选路径立即切换 TCP / UDP，无需重启 Honk。</span>
             <small v-if="lastProbeAt.get(group.id)">上次测速 {{ formatClock(lastProbeAt.get(group.id)) }}</small>
           </footer>
         </article>
@@ -241,10 +305,16 @@ watch(() => store.refreshTick, () => void loadAll())
         <span class="nodes-count">显示 {{ sortedNodes.length }} / {{ nodes.length }} · {{ measuredCount }} 个已有测量样本</span>
       </div>
       <div v-if="sortedNodes.length" class="nodes-v2-grid stagger">
-        <article v-for="item in sortedNodes" :key="item.node.id" class="panel node-v2-card">
-          <div class="node-v2-head"><span class="node-avatar big">{{ item.node.name.slice(0, 2).toUpperCase() }}</span><div><h3>{{ item.node.name }}</h3><p>{{ item.node.server || item.node.id }}<template v-if="item.node.port">:{{ item.node.port }}</template></p></div><span class="member-latency big" :class="latencyClass(item.info)">{{ latencyText(item.info) }}</span></div>
-          <div class="node-tags"><span class="tag accent">{{ (item.node.protocol || 'node').toUpperCase() }}</span><span v-if="item.node.tls" class="tag">TLS</span><span v-if="item.node.stream_transport" class="tag">{{ item.node.stream_transport }}</span><span v-if="item.node.subscription_tag" class="tag">{{ item.node.subscription_tag }}</span></div>
-          <div class="node-stats"><span><Server :size="12" />{{ item.node.hops ? (Array.isArray(item.node.hops) ? item.node.hops.length + ' 跳' : '链式') : '直连出站' }}</span><span><Gauge :size="12" />{{ item.info?.observed_at ? formatClock(item.info.observed_at) + ' 观测' : '尚无测量样本' }}</span></div>
+        <article v-for="item in sortedNodes" :key="item.node.id" class="panel node-v2-card node-deck-card" :class="'quality-' + latencyClass(item.info)">
+          <div class="node-deck-top">
+            <span class="node-flag region-badge big"><img v-if="nodeFlagSrc(item.node)" :src="nodeFlagSrc(item.node)" alt="" /><span v-else>{{ monogram(item.node.name) }}</span></span>
+            <div class="node-title"><div><h3>{{ item.node.name }}</h3><span class="node-region">{{ regionForNode(item.node)?.label || '未识别地区' }}</span></div><p>{{ item.node.server || item.node.id }}<template v-if="item.node.port">:{{ item.node.port }}</template></p></div>
+            <div class="node-lat-block"><strong :class="latencyClass(item.info)">{{ latencyText(item.info) }}</strong><small>{{ latencyMeta(item.info).label }}</small></div>
+          </div>
+          <div class="node-quality"><span>链路质量</span><div><i :class="latencyClass(item.info)" :style="{ width: latencyMeta(item.info).width + '%' }"></i></div><small>{{ item.info?.observed_at ? formatClock(item.info.observed_at) + ' 观测' : '尚无测量样本' }}</small></div>
+          <div class="node-tags"><span class="protocol-badge" :class="protocolTone(item.node.protocol)"><component :is="protocolIcon(item.node.protocol)" :size="12" />{{ (item.node.protocol || 'node').toUpperCase() }}</span><span v-if="item.node.tls" class="tag">TLS</span><span v-if="item.node.stream_transport" class="tag">{{ String(item.node.stream_transport).toUpperCase() }}</span><span v-if="item.node.subscription_tag" class="tag source-tag">{{ item.node.subscription_tag }}</span></div>
+          <div class="node-groups"><span v-for="name in nodeGroups(item.node)" :key="name"><Layers3 :size="11" />{{ name }}</span><small v-if="!nodeGroups(item.node).length">未加入策略组</small></div>
+          <div class="node-stats"><span><Network :size="12" />{{ item.node.hops ? (Array.isArray(item.node.hops) ? item.node.hops.length + ' 跳代理链' : '链式代理') : '直连出站' }}</span><span title="延迟只来自 Honk 的真实节点观测或本次会话的测速结果"><Gauge :size="12" />真实延迟观测</span></div>
         </article>
       </div>
       <div v-else class="panel empty"><Search :size="24" /><strong>{{ search ? '没有匹配的节点' : '还没有节点数据' }}</strong><span>{{ search ? '换个关键词试试。' : '需要当前 Honk 提供只读节点能力。' }}</span></div>

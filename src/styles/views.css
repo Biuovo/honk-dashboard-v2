@@ -215,8 +215,10 @@
 .ledger-note > small { color: var(--faint); font-size: 9.2px; }
 .ledger-reconcile { margin-top: 4px; padding: 7px 8px 7px 9px; border-left: 2px solid var(--good); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--good) 8%, transparent); }
 .ledger-reconcile.warn { border-left-color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, transparent); }
+.ledger-reconcile.info { border-left-color: var(--chart-2); background: color-mix(in srgb, var(--chart-2) 9%, transparent); }
 .ledger-reconcile b { display: block; color: var(--good); font-size: 9px; font-weight: 750; letter-spacing: .04em; }
 .ledger-reconcile.warn b { color: var(--warn); }
+.ledger-reconcile.info b { color: var(--chart-2); }
 .ledger-reconcile span { display: block; margin-top: 2px; color: var(--muted); font-size: 9px; line-height: 1.55; }
 .ledger-table-wrap { margin-top: 13px; }
 .traffic-workbench .outbound-table { border: 1px solid var(--line-soft); border-radius: 12px; overflow: hidden; }

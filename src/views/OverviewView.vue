@@ -159,27 +159,50 @@ const cgroupUsage = computed(() => percent(cgroup.value?.current_bytes, cgroup.v
 const memoryValues = computed(() => memorySamples.value.slice(-32))
 const historyCount = computed(() => historySamples.value.length)
 const lastHistory = computed(() => historySamples.value[historySamples.value.length - 1] || null)
-const outboundTotal = computed(() => outboundEntries.value.reduce((s, e) => s + e.value, 0))
+const runtimeCumulative = computed(() => num(runtime.value?.traffic?.bytes?.upload) + num(runtime.value?.traffic?.bytes?.download))
+const knownLedgerTotal = computed(() => outboundEntries.value.reduce((s, e) => s + e.value, 0))
+const ledgerTolerance = computed(() => Math.max(262144, runtimeCumulative.value * 0.005))
+const unattributedBytes = computed(() => {
+  if (runtimeCumulative.value <= 0) return 0
+  const diff = runtimeCumulative.value - knownLedgerTotal.value
+  return diff > ledgerTolerance.value ? diff : 0
+})
+/** Runtime cumulative is authoritative. Bytes the per-outbound ledger cannot attribute become an explicit bucket, never a guessed node. */
+const outboundTotal = computed(() => knownLedgerTotal.value + unattributedBytes.value)
+const outboundLedger = computed(() => {
+  const rows: { key: string; name: string; kind: string; value: number; active: number; errors: number; totalConnections: number; color: string }[] = outboundEntries.value.map((entry, index) => ({ ...entry, color: colors[index] || colors[5] }))
+  if (unattributedBytes.value > 0) rows.push({ key: '__unattributed', name: '未归属', kind: 'unattributed', value: unattributedBytes.value, active: 0, errors: 0, totalConnections: 0, color: 'var(--chart-6)' })
+  return rows.sort((a, b) => b.value - a.value)
+})
 const outboundDisplay = computed(() => {
-  const entries = outboundEntries.value.slice(0, 5).map((e, i) => ({ ...e, color: colors[i], recent: outboundLive.value ? (outboundRecent.value[e.key] || 0) : null as number | null }))
-  if (outboundEntries.value.length > 5) {
-    const rest = outboundEntries.value.slice(5)
-    entries.push({ key: '__others', name: `其他 ${rest.length} 个`, kind: 'mixed', value: rest.reduce((s, e) => s + e.value, 0), active: rest.reduce((s, e) => s + e.active, 0), errors: rest.reduce((s, e) => s + e.errors, 0), totalConnections: rest.reduce((s, e) => s + e.totalConnections, 0), color: colors[5], recent: outboundLive.value ? rest.reduce((s, e) => s + (outboundRecent.value[e.key] || 0), 0) : null })
+  const source = outboundLedger.value
+  const entries = source.slice(0, 5).map(e => ({ ...e, recent: (e.key === '__unattributed' ? undefined : outboundLive.value ? (outboundRecent.value[e.key] || 0) : null) as number | null | undefined }))
+  if (source.length > 5) {
+    const rest = source.slice(5)
+    entries.push({ key: '__others', name: `其他 ${rest.length} 个`, kind: 'mixed', value: rest.reduce((s, e) => s + e.value, 0), active: rest.reduce((s, e) => s + e.active, 0), errors: rest.reduce((s, e) => s + e.errors, 0), totalConnections: rest.reduce((s, e) => s + e.totalConnections, 0), color: colors[5], recent: (outboundLive.value ? rest.filter(e => e.key !== '__unattributed').reduce((s, e) => s + (outboundRecent.value[e.key] || 0), 0) : null) as number | null | undefined })
   }
   return entries
 })
 const outboundLabel = computed(() => '累计流量')
-const outboundSubtitle = computed(() => outboundSince.value ? `累计起点 ${formatDate(outboundSince.value)} · 账本每 5 秒增量对比` : '自 Honk 计数起点累计 · 账本每 5 秒增量对比')
+const outboundSubtitle = computed(() => outboundSince.value ? `运行累计起点 ${formatDate(outboundSince.value)} · 已归属出口每 5 秒对比增量` : '以 Honk 运行累计为准 · 已归属出口每 5 秒对比增量')
 const outboundChanged = computed(() => outboundDisplay.value.filter(item => (item.recent || 0) > 0).length)
-const runtimeCumulative = computed(() => num(runtime.value?.traffic?.bytes?.upload) + num(runtime.value?.traffic?.bytes?.download))
-const ledgerDifference = computed(() => runtimeCumulative.value - outboundTotal.value)
-const ledgerReconciled = computed(() => runtimeCumulative.value > 0 && outboundTotal.value > 0 && Math.abs(ledgerDifference.value) <= Math.max(262144, runtimeCumulative.value * 0.005))
+const ledgerDifference = computed(() => runtimeCumulative.value - knownLedgerTotal.value)
+const ledgerReconciled = computed(() => runtimeCumulative.value > 0 && knownLedgerTotal.value > 0 && Math.abs(ledgerDifference.value) <= ledgerTolerance.value)
+const ledgerTone = computed(() => unattributedBytes.value > 0 ? 'info' : ledgerReconciled.value ? 'ok' : runtimeCumulative.value > 0 && knownLedgerTotal.value > 0 ? 'warn' : 'info')
+const ledgerBadge = computed(() => ledgerTone.value === 'ok' ? '对账一致' : ledgerTone.value === 'warn' ? '口径提示' : unattributedBytes.value > 0 ? '累计构成' : '归属情况')
 const ledgerReconcileText = computed(() => {
-  if (!runtimeCumulative.value || !outboundTotal.value) return ''
-  if (ledgerReconciled.value) return '已与 Honk 累计流量对账一致'
-  if (ledgerDifference.value > 0) return `运行累计比出站账本多 ${formatBytes(ledgerDifference.value)}，差额未归入最终出口`
-  return `出站账本比运行累计多 ${formatBytes(-ledgerDifference.value)}，两项采样时点不同`
+  if (unattributedBytes.value > 0) {
+    if (knownLedgerTotal.value > 0) return `Honk 运行累计 ${formatBytes(runtimeCumulative.value)}，账本已归属 ${formatBytes(knownLedgerTotal.value)}；其余 ${formatBytes(unattributedBytes.value)} 未能落到最终出口，单列为“未归属”。`
+    return `Honk 运行累计 ${formatBytes(runtimeCumulative.value)}，当前出站账本没有可归属的最终出口；全部暂列“未归属”，不会猜成某个节点。`
+  }
+  if (runtimeCumulative.value > 0 && knownLedgerTotal.value > 0) {
+    if (ledgerReconciled.value) return '已与 Honk 运行累计流量对账一致'
+    return `出站账本比运行累计多 ${formatBytes(-ledgerDifference.value)}，两项采样时点不同`
+  }
+  if (runtimeCumulative.value <= 0 && knownLedgerTotal.value > 0) return '等待 Honk 运行累计样本；当前显示已归属账本'
+  return ''
 })
+const ledgerChangeNote = computed(() => unattributedBytes.value > 0 ? `本轮已刷新 ${outboundChanged.value} 个可归属出口 · ${formatClock(outboundLastAt.value)} · 未归属 ${formatBytes(unattributedBytes.value)} 无最终出口归属，新增量无法归因` : `本轮已刷新 ${outboundChanged.value} 个出口 · ${formatClock(outboundLastAt.value)} · 只累计 Honk 出站账本的 node / builtin 行，group 行是聚合视图不重复相加`)
 const flowExitColors = computed<Record<string, string>>(() => Object.fromEntries(outboundEntries.value.map((e, i) => [e.name, colors[i] || colors[5]])))
 const exitAnalysis = computed(() => outboundEntries.value.map((entry, index) => {
   const health = healthNodes.value.find(n => n.name === entry.name)
@@ -225,11 +248,18 @@ async function runIpCheck() {
   const local = ['127.0.0.1', 'localhost'].includes(location.hostname)
   const url = local ? '/ipnet-api/v1/ip/me?scenarios=gpt,claude,grok,tiktok,meta&locale=zh' : 'https://ipnet.coffee/api/v1/ip/me?scenarios=gpt,claude,grok,tiktok,meta&locale=zh'
   try {
-    const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
-    if (!response.ok) throw new Error(response.status === 429 ? '第三方免费接口限流（每个 IP 每分钟 30 次场景检测），请稍后再试。' : `第三方检测服务返回 HTTP ${response.status}`)
-    const data = await response.json()
-    if (!data || typeof data.ip !== 'string' || typeof data.score !== 'number') throw new Error('第三方检测响应格式不符合预期。')
-    ipReport.value = data
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
+      if (!response.ok) {
+        // The free public service occasionally answers a transient 5xx; retry one time, never loop.
+        if (response.status >= 500 && attempt === 0) { await new Promise(resolve => setTimeout(resolve, 700)); continue }
+        throw new Error(response.status === 429 ? '第三方免费接口限流（每个 IP 每分钟 30 次场景检测），请稍后再试。' : `第三方检测服务返回 HTTP ${response.status}`)
+      }
+      const data = await response.json()
+      if (!data || typeof data.ip !== 'string' || typeof data.score !== 'number') throw new Error('第三方检测响应格式不符合预期。')
+      ipReport.value = data
+      break
+    }
   } catch (e) {
     const error = e as Error
     if (error.name === 'AbortError') ipError.value = '检测超时：ipnet.coffee 暂时没有响应，请稍后重试。'
@@ -347,7 +377,7 @@ watch(() => store.refreshTick, () => void loadAll())
               <div class="ledger-note">
                 <span class="ledger-live"><i class="dot" :class="outboundLive ? 'good' : ''"></i>{{ !outboundLive ? '已建立累计基线' : outboundChanged ? `${outboundChanged} 个出口近 5 秒有新增` : '近 5 秒无新增，累计保留' }}</span>
                 <small v-if="outboundLastAt">账本刷新于 {{ formatClock(outboundLastAt) }}</small>
-                <div v-if="ledgerReconcileText" class="ledger-reconcile" :class="ledgerReconciled ? 'ok' : 'warn'"><b>{{ ledgerReconciled ? '对账一致' : '口径提示' }}</b><span>{{ ledgerReconcileText }}</span></div>
+                <div v-if="ledgerReconcileText" class="ledger-reconcile" :class="ledgerTone"><b>{{ ledgerBadge }}</b><span>{{ ledgerReconcileText }}</span></div>
               </div>
             </div>
             <div v-else class="empty compact"><Network :size="24" /><strong>还没有累计出站流量</strong><span>产生业务流量后，会按最终节点与直连累计并保留。</span></div>
@@ -365,10 +395,10 @@ watch(() => store.refreshTick, () => void loadAll())
               <small class="out-active"><i v-if="item.active > 0"></i>{{ item.active || '—' }}</small>
               <b>{{ formatBytes(item.value) }}</b>
               <small>{{ outboundTotal > 0 ? (item.value / outboundTotal * 100).toFixed(1) : '0.0' }}%</small>
-              <em class="out-delta"><template v-if="item.recent === null">采样中…</template><template v-else-if="item.recent > 0"><i></i>+{{ formatBytes(item.recent) }}</template><template v-else>—</template></em>
+              <em class="out-delta"><template v-if="item.recent === null">采样中…</template><template v-else-if="item.recent === undefined">无法归因</template><template v-else-if="item.recent > 0"><i></i>+{{ formatBytes(item.recent) }}</template><template v-else>—</template></em>
             </div>
           </div>
-          <div v-if="outboundLive" class="outbound-foot"><span class="dot good"></span>本轮已刷新 {{ outboundChanged }} 个出口 · {{ formatClock(outboundLastAt) }} · 只累计 Honk 出站账本的 node / builtin 行，group 行是聚合视图不重复相加</div>
+          <div v-if="outboundLive" class="outbound-foot"><span class="dot good"></span>{{ ledgerChangeNote }}</div>
         </div>
       </article>
       <div class="overview-bottom-grid">

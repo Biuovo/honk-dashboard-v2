@@ -129,14 +129,18 @@ try {
   await until('unified cumulative destination ledger rendered', async () => (await text('.traffic-workbench')).includes('累计流量') && (await text('.traffic-workbench')).includes('GB'), 10000);
   assert(await evaluate(`!document.querySelector('.traffic-panel') && !document.querySelector('.resource-panel') && !document.querySelector('.health-panel')`), 'meaningless total traffic trend and oversized health panel are gone');
   await until('per-outbound five-second deltas visible', async () => (await text('.traffic-workbench')).includes('近 5 秒新增') && (await evaluate(`document.querySelectorAll('.outbound-trow.changed').length`)) > 0, 9000);
-  assert((await text('.outbound-foot')).includes('本轮已刷新') && (await text('.outbound-foot')).includes('只累计 Honk 出站账本'), 'cumulative ledger highlights final outbounds that gained bytes in the last five seconds');
+  if (process.env.EXPECT_UNASSIGNED === '1') assert((await text('.outbound-foot')).includes('本轮已刷新') && (await text('.outbound-foot')).includes('新增量无法归因'), 'unattributed runtime bytes stay explicit and are never assigned to an exit delta');
+  else assert((await text('.outbound-foot')).includes('本轮已刷新') && (await text('.outbound-foot')).includes('只累计 Honk 出站账本'), 'cumulative ledger highlights final outbounds that gained bytes in the last five seconds');
   await until('exit link analysis joined with health and ledger', async () => (await text('.exit-analysis-panel')).includes('出口链路分析') && (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 4, 10000);
   assert((await text('.exit-analysis-panel')).includes('HK 01') && (await text('.exit-analysis-panel')).includes('链路健康') && (await text('.exit-analysis-panel')).includes('HK 01'), 'exit analysis combines real latency/health with cumulative traffic share');
   await until('AI routing precheck finished for all services', async () => (await evaluate(`document.querySelectorAll('.ai-item .outbound-badge').length`)) === 4, 12000);
   assert((await text('.ai-panel')).includes('这不是“AI 解锁检测”') && (await text('.ai-panel')).includes('ChatGPT') && (await text('.ai-panel')).includes('Claude'), 'AI panel honestly labels offline routing decisions rather than claiming unlock status');
   await until('live split decisions populated', async () => (await evaluate(`document.querySelectorAll('.split-row').length`)) === 2 && (await text('.split-panel')).includes('dport(443)'), 10000);
   assert((await text('.split-panel')).includes('直连') && (await text('.split-panel')).includes('Proxy'), 'split situation shows live outbound groups with matched rule expressions');
-  assert((await text('.ledger-reconcile')).includes('对账一致'), 'outbound ledger total reconciles with cumulative runtime traffic within sampling tolerance');
+  if (process.env.EXPECT_UNASSIGNED === '1') {
+    assert((await text('.ledger-reconcile')).includes('累计构成') && (await text('.ledger-reconcile')).includes('未归属'), 'runtime cumulative stays authoritative and unattributed bytes are shown as an explicit bucket');
+    assert((await evaluate(`Array.from(document.querySelectorAll('.outbound-trow .out-name')).some(el => el.textContent.includes('未归属'))`)) && (await text('.traffic-workbench')).includes('无法归因'), 'unattributed bucket is visible in donut legend and ledger without being guessed as a node');
+  } else assert((await text('.ledger-reconcile')).includes('对账一致'), 'outbound ledger total reconciles with cumulative runtime traffic within sampling tolerance');
   await screenshot('01-overview-light.png');
   await evaluate(`window.scrollTo(0, 520)`); await sleep(350); await screenshot('02-overview-insights-light.png'); await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`); await sleep(350); await screenshot('02b-overview-bottom-light.png'); await evaluate(`window.scrollTo(0, 0)`);
   assert(!(await visible('.iphealth-result')) && (await text('.iphealth-panel')).includes('开始检测'), 'third-party IP check stays collapsed and never runs automatically');
@@ -151,8 +155,12 @@ try {
   await until('proxy groups loaded', async () => (await evaluate(`document.querySelectorAll('.group-v2').length`)) === 2);
   await until('latency badges available', async () => (await text('.proxy-groups')).includes('129 ms'), 8000);
   assert(JSON.stringify(await evaluate(`Array.from(document.querySelector('.group-v2 .member-row').querySelectorAll('.member-label')).map((el) => el.textContent.trim())`)) === JSON.stringify(['HK 01','SG 01','JP 02']), 'proxy members are sorted fastest-first despite backend order');
+  assert((await text('.group-v2 .route-spotlight'))?.includes('HK 01') && (await evaluate(`Array.from(document.querySelectorAll('.group-v2')).every(g => g.querySelectorAll('.member-card').length === 3)`)), 'policy groups render a current-exit spotlight and candidate path cards');
+  await until('region flag assets load in proxy decks', async () => (await evaluate(`document.querySelectorAll('.group-v2 .member-flag img').length`)) === 6 && (await evaluate(`Array.from(document.querySelectorAll('.group-v2 .member-flag img')).every(i => i.complete && i.naturalWidth > 0)`)), 8000);
   await sleep(250); await screenshot('03-proxies-light.png');
-  await evaluate(`document.querySelector('.proxies-tools .segmented button:nth-child(2)').click()`); await sleep(350); await screenshot('03b-proxy-nodes-light.png');
+  await evaluate(`document.querySelector('.proxies-tools .segmented button:nth-child(2)').click()`); await until('node identity cards load flags', async () => (await evaluate(`document.querySelectorAll('.node-v2-card .node-flag img').length`)) === 3 && (await evaluate(`Array.from(document.querySelectorAll('.node-v2-card .node-flag img')).every(i => i.complete && i.naturalWidth > 0)`)), 8000);
+  assert((await text('.nodes-v2-grid')).includes('香港') && (await text('.nodes-v2-grid')).includes('VLESS') && (await text('.nodes-v2-grid')).includes('Proxy') && (await text('.nodes-v2-grid')).includes('Auto'), 'node cards show region identity, protocol icon label and policy-group membership');
+  await sleep(350); await screenshot('03b-proxy-nodes-light.png');
 
   await evaluate(`document.querySelector('.rail-item[data-nav="connections"]').click()`);
   await until('connections table loaded', async () => (await evaluate(`document.querySelectorAll('.conn-table tbody tr').length`)) >= 3);
