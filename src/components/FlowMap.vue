@@ -4,6 +4,7 @@ import { GitBranch } from 'lucide-vue-next'
 import { formatBytes, num } from '../utils/format'
 
 const props = defineProps<{ connections: any[]; names: Record<string, string>; exitColors?: Record<string, string> }>()
+const emit = defineEmits<{ (event: 'overflow', value: boolean): void }>()
 const canvas = ref<HTMLElement | null>(null)
 const wireWidth = ref(0), wireHeight = ref(0)
 const wires = ref<{ id: number; color: string; width: number; opacity: number; d: string }[]>([])
@@ -66,8 +67,10 @@ const exits = computed(() => {
     return { name, ...total, route: dominant, barycenter }
   }).sort((a, b) => a.barycenter - b.barycenter || strengthOf(b.weight, b.count) - strengthOf(a.weight, a.count))
 })
-const dense = computed(() => Math.max(sources.value.length, exits.value.length) > 6)
+/** More than eight full-size nodes in a column exceeds the viewport; the wrapper then scrolls instead of shrinking type. */
+const dense = computed(() => Math.max(sources.value.length, exits.value.length) > 8)
 const maxStrength = computed(() => Math.max(1, ...flows.value.map(f => strengthOf(f.weight, f.count))))
+watch(dense, value => emit('overflow', value), { immediate: true })
 function curve(x1: number, y1: number, x2: number, y2: number) { const dx = Math.max(18, (x2 - x1) * .56); return `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + dx).toFixed(1)} ${y1.toFixed(1)}, ${(x2 - dx).toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}` }
 
 let observer: ResizeObserver | null = null

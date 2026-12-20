@@ -28,6 +28,7 @@ const outboundRecent = ref<Record<string, number>>({})
 const outboundSince = ref<string | null>(null)
 const outboundLastAt = ref(0)
 const ledgerScroller = ref<HTMLElement | null>(null)
+const flowScrollable = ref(false)
 function wheelLedger(event: WheelEvent) { const el = ledgerScroller.value; if (!el) return; const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX; if (!delta) return; event.preventDefault(); el.scrollLeft += delta }
 const prevOutbounds = new Map<string, number>()
 let prevAt = 0
@@ -306,7 +307,12 @@ watch(() => store.refreshTick, () => void loadAll())
         </div>
         <div class="flow-zone live-flow-zone">
           <div class="zone-title live-flow-title"><span>活跃连接曲线</span><small>{{ connections.length }} 条活跃会话</small></div>
-          <FlowMap :connections="connections" :names="entityNames" :exit-colors="flowExitColors" />
+          <div class="flow-viewport" :class="{ scrollable: flowScrollable }">
+            <div class="flow-scroll" tabindex="0" aria-label="活跃连接曲线，可用鼠标滚轮上下查看更多来源与出口">
+              <FlowMap :connections="connections" :names="entityNames" :exit-colors="flowExitColors" @overflow="flowScrollable = $event" />
+            </div>
+            <span v-if="flowScrollable" class="flow-scroll-hint" aria-hidden="true">↕ 滚轮上下滑动查看全部</span>
+          </div>
         </div>
       </article>
     </section>
