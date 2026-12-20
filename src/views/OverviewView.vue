@@ -29,28 +29,43 @@ const outboundRecent = ref<Record<string, number>>({})
 const outboundSince = ref<string | null>(null)
 const outboundLastAt = ref(0)
 const serviceDefs = [
-  { key: 'chatgpt', name: 'ChatGPT', domain: 'chatgpt.com', domains: ['chatgpt.com', 'openai.com'], category: 'AI', icon: '', tone: 'pine' },
-  { key: 'claude', name: 'Claude', domain: 'claude.ai', domains: ['claude.ai', 'anthropic.com'], category: 'AI', icon: 'anthropic', tone: 'gold' },
-  { key: 'gemini', name: 'Gemini', domain: 'gemini.google.com', domains: ['gemini.google.com', 'generativelanguage.googleapis.com'], category: 'AI', icon: 'googlegemini', tone: 'iris' },
-  { key: 'github', name: 'GitHub', domain: 'github.com', domains: ['github.com', 'githubusercontent.com'], category: '工具', icon: 'github', tone: 'neutral' },
-  { key: 'google', name: 'Google', domain: 'google.com', domains: ['google.com'], category: '工具', icon: 'google', tone: 'iris' },
-  { key: 'youtube', name: 'YouTube', domain: 'youtube.com', domains: ['youtube.com', 'googlevideo.com'], category: '影音', icon: 'youtube', tone: 'rose' },
-  { key: 'netflix', name: 'Netflix', domain: 'netflix.com', domains: ['netflix.com', 'nflxvideo.net'], category: '影音', icon: 'netflix', tone: 'rose' },
-  { key: 'tiktok', name: 'TikTok', domain: 'tiktok.com', domains: ['tiktok.com', 'tiktokcdn.com'], category: '影音', icon: 'tiktok', tone: 'foam' },
-  { key: 'bilibili', name: '哔哩哔哩', domain: 'bilibili.com', domains: ['bilibili.com', 'bilivideo.com'], category: '影音', icon: 'bilibili', tone: 'foam' },
-  { key: 'spotify', name: 'Spotify', domain: 'spotify.com', domains: ['spotify.com', 'scdn.co'], category: '影音', icon: 'spotify', tone: 'good' },
-  { key: 'telegram', name: 'Telegram', domain: 'telegram.org', domains: ['telegram.org', 't.me', 'telegram.me'], category: '社交', icon: 'telegram', tone: 'foam' },
-  { key: 'discord', name: 'Discord', domain: 'discord.com', domains: ['discord.com', 'discord.gg'], category: '社交', icon: 'discord', tone: 'iris' },
-  { key: 'x', name: 'X', domain: 'x.com', domains: ['x.com', 'twitter.com'], category: '社交', icon: 'x', tone: 'neutral' },
-  { key: 'wechat', name: '微信', domain: 'weixin.qq.com', domains: ['weixin.qq.com', 'wechat.com', 'qq.com'], category: '社交', icon: 'wechat', tone: 'good' },
-  { key: 'steam', name: 'Steam', domain: 'store.steampowered.com', domains: ['steampowered.com', 'steamcommunity.com', 'steamcontent.com'], category: '游戏', icon: 'steam', tone: 'pine' },
+  // Domestic group
+  { key: 'wechat', name: '微信', domain: 'weixin.qq.com', domains: ['weixin.qq.com', 'wechat.com', 'qq.com'], region: 'domestic', icon: 'wechat', tone: 'good' },
+  { key: 'bilibili', name: '哔哩哔哩', domain: 'bilibili.com', domains: ['bilibili.com', 'bilivideo.com'], region: 'domestic', icon: 'bilibili', tone: 'foam' },
+  { key: 'douyin', name: '抖音', domain: 'douyin.com', domains: ['douyin.com', 'douyinvod.com'], region: 'domestic', icon: 'douyin', tone: 'rose' },
+  { key: 'taobao', name: '淘宝', domain: 'taobao.com', domains: ['taobao.com', 'tbcdn.cn'], region: 'domestic', icon: 'taobao', tone: 'gold' },
+  { key: 'alipay', name: '支付宝', domain: 'alipay.com', domains: ['alipay.com', 'alipayobjects.com'], region: 'domestic', icon: 'alipay', tone: 'iris' },
+  { key: 'baidu', name: '百度', domain: 'baidu.com', domains: ['baidu.com', 'bdstatic.com'], region: 'domestic', icon: 'baidu', tone: 'pine' },
+  // Foreign group
+  { key: 'chatgpt', name: 'ChatGPT', domain: 'chatgpt.com', domains: ['chatgpt.com', 'openai.com'], region: 'foreign', icon: '', tone: 'pine' },
+  { key: 'claude', name: 'Claude', domain: 'claude.ai', domains: ['claude.ai', 'anthropic.com'], region: 'foreign', icon: 'anthropic', tone: 'gold' },
+  { key: 'gemini', name: 'Gemini', domain: 'gemini.google.com', domains: ['gemini.google.com', 'generativelanguage.googleapis.com'], region: 'foreign', icon: 'googlegemini', tone: 'iris' },
+  { key: 'google', name: 'Google', domain: 'google.com', domains: ['google.com'], region: 'foreign', icon: 'google', tone: 'iris' },
+  { key: 'github', name: 'GitHub', domain: 'github.com', domains: ['github.com', 'githubusercontent.com'], region: 'foreign', icon: 'github', tone: 'neutral' },
+  { key: 'youtube', name: 'YouTube', domain: 'youtube.com', domains: ['youtube.com', 'googlevideo.com'], region: 'foreign', icon: 'youtube', tone: 'rose' },
+  { key: 'netflix', name: 'Netflix', domain: 'netflix.com', domains: ['netflix.com', 'nflxvideo.net'], region: 'foreign', icon: 'netflix', tone: 'rose' },
+  { key: 'tiktok', name: 'TikTok', domain: 'tiktok.com', domains: ['tiktok.com', 'tiktokcdn.com'], region: 'foreign', icon: 'tiktok', tone: 'foam' },
+  { key: 'spotify', name: 'Spotify', domain: 'spotify.com', domains: ['spotify.com', 'scdn.co'], region: 'foreign', icon: 'spotify', tone: 'good' },
+  { key: 'telegram', name: 'Telegram', domain: 'telegram.org', domains: ['telegram.org', 't.me', 'telegram.me'], region: 'foreign', icon: 'telegram', tone: 'foam' },
+  { key: 'discord', name: 'Discord', domain: 'discord.com', domains: ['discord.com', 'discord.gg'], region: 'foreign', icon: 'discord', tone: 'iris' },
+  { key: 'x', name: 'X', domain: 'x.com', domains: ['x.com', 'twitter.com'], region: 'foreign', icon: 'x', tone: 'neutral' },
+  { key: 'steam', name: 'Steam', domain: 'store.steampowered.com', domains: ['steampowered.com', 'steamcommunity.com', 'steamcontent.com'], region: 'foreign', icon: 'steam', tone: 'pine' },
 ]
 type ServiceCheck = typeof serviceDefs[number] & { state: 'loading' | 'ok' | 'error'; outbound?: string; fallback?: boolean; exitName?: string; exitProtocol?: string; latency?: number | null; exitColor?: string; error?: string }
 const services = ref<ServiceCheck[]>(serviceDefs.map(def => ({ ...def, state: 'loading' })))
-const serviceFilter = ref('all')
 const serviceBusy = ref(false)
-const serviceCategories = computed(() => ['all', ...new Set(serviceDefs.map(def => def.category))])
-const filteredServices = computed(() => serviceFilter.value === 'all' ? services.value : services.value.filter(item => item.category === serviceFilter.value))
+const serviceGroups = computed(() => [{ id: 'domestic', label: '国内', en: 'DOMESTIC' }, { id: 'foreign', label: '国外', en: 'OVERSEAS' }].map(group => {
+  const items = services.value.filter(item => item.region === group.id)
+  const routes = new Map<string, { outbound: string; exitName: string; exitProtocol: string; latency: number | null; exitColor: string; count: number }>()
+  for (const item of items) {
+    if (item.state !== 'ok') continue
+    const key = `${item.outbound}\0${item.exitName}\0${item.exitProtocol}\0${item.latency ?? ''}`
+    const prev = routes.get(key)
+    if (prev) prev.count += 1
+    else routes.set(key, { outbound: String(item.outbound), exitName: String(item.exitName), exitProtocol: String(item.exitProtocol), latency: item.latency ?? null, exitColor: item.exitColor || 'var(--chart-1)', count: 1 })
+  }
+  return { ...group, items, ok: items.filter(item => item.state === 'ok').length, live: items.filter(item => serviceLive(item)).length, routes: [...routes.values()].sort((a, b) => b.count - a.count) }
+}))
 const ipReport = ref<any>(null)
 const ipModalOpen = ref(false)
 const ipLoading = ref(false)
@@ -440,7 +455,7 @@ watch(() => store.refreshTick, () => void loadAll())
             <div v-else class="empty compact"><Network :size="24" /><strong>还没有可显示的累计流量</strong><span>等待 Honk 运行累计或出站账本样本。</span></div>
             <div v-if="outboundDisplay.length" class="ledger-summary">
               <span class="ledger-live"><i class="dot" :class="outboundLive ? 'good' : ''"></i>{{ !outboundLive ? '已建立累计基线' : outboundChanged ? `${outboundChanged} 个出口近 5 秒有新增` : '近 5 秒无新增，累计保留' }}<small v-if="outboundLastAt"> · 刷新于 {{ formatClock(outboundLastAt) }}</small></span>
-              <div v-if="ledgerReconcileText" class="ledger-reconcile" :class="ledgerTone"><b>{{ ledgerBadge }}</b><span>{{ ledgerReconcileText }}</span></div>
+              <div v-if="unattributedBytes > 0 && ledgerReconcileText" class="ledger-reconcile" :class="ledgerTone"><b>{{ ledgerBadge }}</b><span>{{ ledgerReconcileText }}</span></div>
             </div>
           </section>
           <section class="flow-zone">
@@ -451,34 +466,40 @@ watch(() => store.refreshTick, () => void loadAll())
       </article>
       <article class="panel panel-pad service-matrix-panel">
         <div class="panel-head service-head">
-          <div><span class="kicker">COMMON SERVICES · ROUTE + EXIT LATENCY</span><h2>常用服务分流与出口延迟</h2></div>
+          <div><span class="kicker">ROUTING · DOMESTIC / OVERSEAS</span><h2>国内 / 国外分流与延迟</h2></div>
           <div class="service-head-actions"><span class="tag accent"><i class="dot good"></i>{{ services.filter(s => s.state === 'ok').length }}/{{ services.length }} 已预检</span><button class="btn btn-sm" type="button" @click="ipModalOpen = true"><ShieldCheck :size="13" />IP 纯净度体检</button><button class="btn btn-sm" type="button" :disabled="serviceBusy" @click="runServiceChecks"><LoaderCircle v-if="serviceBusy" :size="13" class="spin" /><RefreshCw v-else :size="13" />{{ serviceBusy ? '预检中…' : '刷新预检' }}</button></div>
         </div>
-        <div class="service-toolbar">
-          <div class="service-cats"><button v-for="category in serviceCategories" :key="category" type="button" :class="{ active: serviceFilter === category }" @click="serviceFilter = category">{{ category === 'all' ? '全部' : category }}<small v-if="category !== 'all'">{{ services.filter(s => s.category === category).length }}</small></button></div>
-          <span class="service-live-count"><i :class="{ on: connections.length > 0 }"></i>{{ services.filter(s => serviceLive(s)).length }} 个常用服务此刻有活跃连接</span>
-        </div>
-        <div v-if="filteredServices.length" class="service-grid">
-          <article v-for="item in filteredServices" :key="item.key" class="service-card" :class="['tone-' + item.tone, 'state-' + item.state, { active: serviceLive(item) }]">
-            <div class="service-top">
-              <span class="service-icon" :class="{ mask: !!item.icon }" :style="item.icon ? { '--service-icon': `url(./icons/services/${item.icon}.svg)` } : {}">{{ !item.icon ? (item.key === 'chatgpt' ? 'AI' : item.name.slice(0, 1)) : '' }}</span>
-              <span class="service-name"><b>{{ item.name }}</b><small>{{ item.domain }}</small></span>
-              <span v-if="serviceLive(item)" class="live-badge"><i></i>LIVE</span>
+        <div class="region-grid">
+          <section v-for="group in serviceGroups" :key="group.id" class="region-card" :class="'region-' + group.id">
+            <div class="region-head">
+              <div><span class="region-en">{{ group.en }}</span><h3>{{ group.label }}</h3></div>
+              <span class="region-count">{{ group.live ? `${group.live} 个活跃` : '当前无活跃' }}</span>
             </div>
-            <template v-if="item.state === 'ok'">
-              <div class="service-route">
-                <div class="service-policy"><small>路由策略</small><span class="outbound-badge" :class="['block','reject','drop'].includes(String(item.outbound).toLowerCase()) ? 'bad' : ['direct','allow'].includes(String(item.outbound).toLowerCase()) ? 'good' : 'accent'"><i></i>{{ item.outbound }}</span><em v-if="item.fallback">兜底</em></div>
-                <div class="service-exit"><ArrowRight :size="12" /><span><small>当前出口</small><b>{{ item.exitName }}</b></span></div>
-                <div class="service-lat" :class="serviceLatencyTone(item.latency)"><strong v-if="['direct','allow'].includes(String(item.outbound).toLowerCase())">直连</strong><strong v-else-if="['block','reject','drop'].includes(String(item.outbound).toLowerCase())">已阻断</strong><strong v-else>{{ item.latency !== null && item.latency !== undefined ? formatMs(item.latency) : '未测' }}</strong><small>{{ ['direct','allow'].includes(String(item.outbound).toLowerCase()) ? '无节点延迟' : ['block','reject','drop'].includes(String(item.outbound).toLowerCase()) ? '不会出站' : item.latency !== null && item.latency !== undefined ? '出口最近实测' : '出口暂无样本' }}</small></div>
+            <div v-if="group.routes.length" class="region-routes">
+              <div v-for="route in group.routes" :key="route.outbound + route.exitName + route.latency" class="region-route">
+                <div class="region-path">
+                  <span class="outbound-badge" :class="['block','reject','drop'].includes(String(route.outbound).toLowerCase()) ? 'bad' : ['direct','allow'].includes(String(route.outbound).toLowerCase()) ? 'good' : 'accent'"><i></i>{{ route.outbound }}</span>
+                  <ArrowRight :size="14" />
+                  <b>{{ route.exitName }}</b>
+                  <small>{{ route.exitProtocol }}</small>
+                </div>
+                <div class="region-lat" :class="serviceLatencyTone(route.latency)">
+                  <strong v-if="['direct','allow'].includes(String(route.outbound).toLowerCase())">直连</strong>
+                  <strong v-else-if="['block','reject','drop'].includes(String(route.outbound).toLowerCase())">已阻断</strong>
+                  <strong v-else>{{ route.latency !== null && route.latency !== undefined ? formatMs(route.latency) : '未测' }}</strong>
+                  <small>{{ ['direct','allow'].includes(String(route.outbound).toLowerCase()) ? route.count + ' 个服务 · 无节点延迟' : ['block','reject','drop'].includes(String(route.outbound).toLowerCase()) ? route.count + ' 个服务' : route.count + ' 个服务 · 出口实测' }}</small>
+                </div>
               </div>
-              <div class="service-foot"><span><i class="service-proto"></i>{{ item.exitProtocol }} · {{ item.domain }}:443</span></div>
-            </template>
-            <div v-else-if="item.state === 'loading'" class="service-pending"><LoaderCircle :size="14" class="spin" />正在执行 Honk 路由模拟…</div>
-            <div v-else class="service-error" :title="item.error"><CircleDot :size="13" />无法预检：{{ item.error }}</div>
-          </article>
+            </div>
+            <div v-else-if="!group.ok" class="region-pending"><LoaderCircle :size="15" class="spin" />{{ serviceBusy ? '正在模拟路由…' : '暂无法预检' }}</div>
+            <div class="region-services">
+              <span v-for="item in group.items" :key="item.key" class="region-service" :class="['tone-' + item.tone, { active: serviceLive(item), failed: item.state === 'error' }]" :title="item.domain + ' · ' + (item.state === 'ok' ? String(item.outbound) + ' → ' + String(item.exitName) : item.error || '')">
+                <i :class="{ mask: !!item.icon }" :style="item.icon ? { '--service-icon': `url(./icons/services/${item.icon}.svg)` } : {}">{{ !item.icon ? (item.key === 'chatgpt' ? 'AI' : item.name.slice(0, 1)) : '' }}</i>{{ item.name }}
+              </span>
+            </div>
+          </section>
         </div>
-        <div v-else class="empty compact"><Search :size="24" /><strong>这个分类没有常用服务</strong></div>
-        <p class="service-disclaimer"><Info :size="12" /><span>策略与出口来自 Honk 路由模拟；延迟为出口节点实测 RTT，<b>不是应用服务器延迟或解锁结果</b>。</span></p>
+        <p class="service-disclaimer"><Info :size="12" /><span>出口来自 Honk 路由模拟；延迟为出口节点实测 RTT，<b>不是应用服务器延迟或解锁结果</b>。</span></p>
       </article>
     </section>
     <Teleport to="body">

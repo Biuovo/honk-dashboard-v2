@@ -426,7 +426,7 @@ class MockHandler(BaseHTTPRequestHandler):
             elif path == "/api/v1/rules":
                 rules = [
                     {"rule_id": "test-instance:gen8:rule:0", "index": 0, "expression": "dport(443) && !qname(suffix: cn, keyword: local) -> Proxy", "outbound": "Proxy", "must": False, "source": {"source_id": "main", "file": "config.dae", "line": 11, "column": 5}, "kind": "match"},
-                    {"rule_id": "test-instance:gen8:rule:1", "index": 1, "expression": "pname(ssh) || dport(22) -> direct", "outbound": "direct", "must": False, "source": {"source_id": "main", "file": "config.dae", "line": 19, "column": 5}, "kind": "match"},
+                    {"rule_id": "test-instance:gen8:rule:1", "index": 1, "expression": "geosite(category-cn) || pname(ssh) || dport(22) -> direct", "outbound": "direct", "must": False, "source": {"source_id": "main", "file": "config.dae", "line": 19, "column": 5}, "kind": "match"},
                     {"rule_id": "test-instance:gen8:rule:2", "index": 2, "expression": "geosite(category-ads) || geosite(category-ads-all) -> block", "outbound": "block", "must": False, "source": {"source_id": "main", "file": "config.dae", "line": 25, "column": 5}, "kind": "match"},
                     {"rule_id": "test-instance:gen8:rule:3", "index": 3, "expression": "dip(203.0.113.0/24) && !pname(curl) -> direct", "outbound": "direct", "must": True, "source": {"source_id": "main", "file": "config.dae", "line": 32, "column": 5}, "kind": "match"},
                     {"rule_id": "test-instance:gen8:rule:4", "index": 4, "expression": "fallback: Proxy", "outbound": "Proxy", "must": False, "source": None, "kind": "fallback"},
@@ -554,11 +554,13 @@ class MockHandler(BaseHTTPRequestHandler):
                     self.send_json(400, error("invalid_request", "network, dst_port and one of domain/dst_ip are required"))
                     return
                 outbound = "Proxy"
-                if port == 22 or inp.get("pname") == "ssh": outbound = "direct"
+                domain_name = str(inp.get("domain", "")).lower()
+                domestic = any(domain_name == d or domain_name.endswith("." + d) for d in ("weixin.qq.com", "qq.com", "bilibili.com", "douyin.com", "taobao.com", "alipay.com", "baidu.com"))
+                if port == 22 or inp.get("pname") == "ssh" or domestic: outbound = "direct"
                 elif "ads" in str(inp.get("domain", "")): outbound = "block"
                 rules_eval = []
                 decided = False
-                sample = [("test-instance:gen8:rule:0", "dport(443) && !qname(suffix: cn, keyword: local) -> Proxy"), ("test-instance:gen8:rule:1", "pname(ssh) || dport(22) -> direct"), ("test-instance:gen8:rule:2", "geosite(category-ads) || geosite(category-ads-all) -> block"), ("test-instance:gen8:rule:3", "dip(203.0.113.0/24) && !pname(curl) -> direct")]
+                sample = [("test-instance:gen8:rule:0", "dport(443) && !qname(suffix: cn, keyword: local) -> Proxy"), ("test-instance:gen8:rule:1", "geosite(category-cn) || pname(ssh) || dport(22) -> direct"), ("test-instance:gen8:rule:2", "geosite(category-ads) || geosite(category-ads-all) -> block"), ("test-instance:gen8:rule:3", "dip(203.0.113.0/24) && !pname(curl) -> direct")]
                 for i, (rid, expr) in enumerate(sample):
                     matched = (i == 0 and outbound == "Proxy") or (i == 1 and outbound == "direct" and port == 22) or (i == 2 and outbound == "block")
                     result = "matched" if matched and not decided else ("skipped" if decided else "not_matched")

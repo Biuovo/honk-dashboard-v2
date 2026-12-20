@@ -13,6 +13,7 @@ import './styles/polish.css'
 import './styles/readable.css'
 import './styles/palettes.css'
 import './styles/palette-picker.css'
+import './styles/region.css'
 
 const app = createApp(App)
 app.use(createPinia())

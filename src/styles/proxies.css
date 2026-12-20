@@ -22,6 +22,7 @@
 .group-deck .group-glyph.manual { background: color-mix(in srgb, var(--deck-accent) 14%, var(--surface)); color: var(--deck-accent); }
 .group-glyph img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
 .group-glyph-fallback { display: inline-grid; place-items: center; width: 100%; height: 100%; color: var(--deck-accent); font: 740 14px var(--font-sans); letter-spacing: -.03em; }
+.group-glyph-emoji { display: inline-grid; place-items: center; width: 100%; height: 100%; font-size: 21px; line-height: 1; }
 .group-deck .group-title-line h2 { font-size: 17px; font-weight: 730; letter-spacing: -.025em; }
 .group-deck .policy-chip { background: color-mix(in srgb, var(--deck-accent) 13%, transparent); color: var(--deck-accent); }
 .group-deck .group-current { margin-top: 4px; font-size: 10.5px; }
