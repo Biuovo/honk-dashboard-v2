@@ -139,6 +139,13 @@ try {
   assert((await text('.ledger-reconcile')).includes('对账一致'), 'outbound ledger total reconciles with cumulative runtime traffic within sampling tolerance');
   await screenshot('01-overview-light.png');
   await evaluate(`window.scrollTo(0, 520)`); await sleep(350); await screenshot('02-overview-insights-light.png'); await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`); await sleep(350); await screenshot('02b-overview-bottom-light.png'); await evaluate(`window.scrollTo(0, 0)`);
+  assert(!(await visible('.iphealth-result')) && (await text('.iphealth-panel')).includes('开始检测'), 'third-party IP check stays collapsed and never runs automatically');
+  await evaluate(`document.querySelector('.iphealth-panel .btn-primary').click()`);
+  await until('manual third-party IP report returned', async () => (await visible('.iphealth-result')) || (await visible('.iphealth-error')), 40000);
+  assert(await visible('.iphealth-result'), `ipnet.coffee free API returns a real report (${await text('.iphealth-panel')})`);
+  assert(/\b\d{1,3}(?:\.\d{1,3}){3}\b/.test(await text('.ip-score-card')) && (await evaluate(`document.querySelectorAll('.scenario-item').length`)) === 5, 'IP report shows caller public IP, purity score and five common platform risk signals');
+  assert((await text('.ip-caveat')).includes('不是账号登录、网页实测') && (await text('.iphealth-foot')).includes('不是逐个 Honk 节点'), 'IP report clearly distinguishes third-party risk signals from real unlock testing and node-specific exits');
+  await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`); await sleep(350); await screenshot('02c-overview-iphealth-light.png'); await evaluate(`window.scrollTo(0, 0)`);
 
   await evaluate(`document.querySelector('.rail-item[data-nav="proxies"]').click()`);
   await until('proxy groups loaded', async () => (await evaluate(`document.querySelectorAll('.group-v2').length`)) === 2);

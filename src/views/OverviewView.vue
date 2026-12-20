@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { Activity, ArrowDown, ArrowRight, ArrowUp, Cpu, Info, LoaderCircle, MemoryStick, Network, RefreshCw, ServerCog, ShieldCheck, Waypoints, Wifi } from 'lucide-vue-next'
+import { Activity, ArrowDown, ArrowRight, ArrowUp, Cpu, ExternalLink, Info, LoaderCircle, MemoryStick, Network, RefreshCw, ServerCog, ShieldCheck, Waypoints, Wifi } from 'lucide-vue-next'
 import { api, apiGet, errorText } from '../api/client'
 import { useAppStore } from '../stores/app'
 import { formatBytes, formatClock, formatDate, formatDuration, formatMs, formatRate, num, numOrNull, percent } from '../utils/format'
 import Sparkline from '../components/Sparkline.vue'
 import DonutChart from '../components/DonutChart.vue'
+import RingMeter from '../components/RingMeter.vue'
 import FlowMap from '../components/FlowMap.vue'
 
 const store = useAppStore()
@@ -31,6 +32,9 @@ const aiChecks = ref<{ service: string; domain: string; state: 'loading' | 'ok' 
   { service: 'ChatGPT', domain: 'chatgpt.com', state: 'loading' }, { service: 'Claude', domain: 'claude.ai', state: 'loading' },
   { service: 'Gemini', domain: 'gemini.google.com', state: 'loading' }, { service: 'OpenRouter', domain: 'openrouter.ai', state: 'loading' },
 ])
+const ipReport = ref<any>(null)
+const ipLoading = ref(false)
+const ipError = ref('')
 const prevOutbounds = new Map<string, number>()
 let prevAt = 0
 let prevSet = false
@@ -214,6 +218,39 @@ async function runAiChecks() {
   }))
   aiChecks.value = [...aiChecks.value]
 }
+async function runIpCheck() {
+  if (ipLoading.value) return
+  ipLoading.value = true; ipError.value = ''
+  const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 25000)
+  const local = ['127.0.0.1', 'localhost'].includes(location.hostname)
+  const url = local ? '/ipnet-api/v1/ip/me?scenarios=gpt,claude,grok,tiktok,meta&locale=zh' : 'https://ipnet.coffee/api/v1/ip/me?scenarios=gpt,claude,grok,tiktok,meta&locale=zh'
+  try {
+    const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
+    if (!response.ok) throw new Error(response.status === 429 ? '第三方免费接口限流（每个 IP 每分钟 30 次场景检测），请稍后再试。' : `第三方检测服务返回 HTTP ${response.status}`)
+    const data = await response.json()
+    if (!data || typeof data.ip !== 'string' || typeof data.score !== 'number') throw new Error('第三方检测响应格式不符合预期。')
+    ipReport.value = data
+  } catch (e) {
+    const error = e as Error
+    if (error.name === 'AbortError') ipError.value = '检测超时：ipnet.coffee 暂时没有响应，请稍后重试。'
+    else if (error instanceof TypeError) ipError.value = '无法连接 ipnet.coffee：可能是出口网络、DNS 或浏览器跨域拦截，第三方服务不可用时本面板不会伪造结果。'
+    else ipError.value = error.message || '检测失败。'
+  } finally { clearTimeout(timer); ipLoading.value = false }
+}
+const ipTypeLabels: Record<string, string> = { residential: '住宅', mobile: '移动网络', datacenter: '机房', vpn: 'VPN', proxy: '代理标记', tor: 'Tor 出口', unknown: '未知类型' }
+const ipTypeLabel = computed(() => ipTypeLabels[ipReport.value?.type] || ipReport.value?.type || '未知类型')
+const ipFlags = computed(() => { const flags = ipReport.value?.flags || {}; const labels: Record<string, string> = { proxy: '代理', vpn: 'VPN', tor: 'Tor', datacenter: '机房', mobile: '移动' }; return Object.keys(labels).filter(k => flags[k]).map(k => labels[k]) })
+const ipScoreColor = computed(() => { const score = ipReport.value?.score ?? 0; return score >= 90 ? 'var(--good)' : score >= 75 ? 'var(--chart-1)' : score >= 60 ? 'var(--warn)' : 'var(--bad)' })
+const ipScoreLabel = computed(() => { const score = ipReport.value?.score ?? 0; return score >= 90 ? '极度纯净' : score >= 75 ? '纯净' : score >= 60 ? '一般' : score >= 40 ? '较差' : '高危' })
+const ipScenarios = computed(() => {
+  const labels: Record<string, string> = { gpt: 'ChatGPT', claude: 'Claude', grok: 'Grok', tiktok: 'TikTok', meta: 'Meta' }
+  const scenarios = ipReport.value?.scenarios || {}
+  return Object.keys(labels).filter(k => scenarios[k]).map(k => ({ key: k, name: labels[k], ...scenarios[k] }))
+})
+const reasonLabels: Record<string, string> = { REGION_UNSUPPORTED: '地区不受支持', PROXY_SUSPECTED: '疑似代理', PROXY_DETECTED: '确认代理', VPN_DETECTED: 'VPN 出口', DATACENTER: '机房 IP', TOR_EXIT: 'Tor 出口', BLACKLISTED: '命中黑名单', BLACKLIST_ABUSE: '滥用类黑名单', BLACKLIST_MAIL: '邮件类黑名单', MARKET_MISMATCH: '出口与目标市场不符', ACCOUNT_REGION_NOT_GIVEN: '未提供账号地区', REG_MISMATCH: '登记地与定位不一致', CN_OWNED: '背后为中国大陆公司', LEASED: '疑似租用网段', TYPE_UNKNOWN: '网络类型未知', DNSBL: 'DNSBL 收录' }
+function verdictTone(verdict: string) { return verdict === 'ok' ? 'good' : verdict === 'risky' ? 'warn' : verdict === 'blocked' ? 'bad' : 'neutral' }
+function verdictLabel(verdict: string) { return verdict === 'ok' ? 'IP 信号正常' : verdict === 'risky' ? '存在风险' : verdict === 'blocked' ? '可能受阻' : '未知' }
+function ipReasonText(reasons: any) { return Array.isArray(reasons) && reasons.length ? reasons.map((r: string) => reasonLabels[r] || r).join(' · ') : '未给出风险原因' }
 const healthNodes = computed(() => nodes.value.map(node => {
   const rows = Array.isArray(node.health) ? node.health.slice() : []
   rows.sort((a: any, b: any) => (Date.parse(b.observed_at || '') || 0) - (Date.parse(a.observed_at || '') || 0))
@@ -381,6 +418,44 @@ watch(() => store.refreshTick, () => void loadAll())
           <p class="analysis-foot"><Info :size="12" /> 来自活跃会话的 outbound 与 rule_expression；会话关闭即消失，不是累计规则命中排行。</p>
         </article>
       </div>
+      <article class="panel panel-pad iphealth-panel">
+        <div class="iphealth-head">
+          <div><span class="kicker">EGRESS IP HEALTH · MANUAL CHECK</span><h2>出口 IP 体检 <small>数据来自 ipnet.coffee</small></h2><p class="sub">手动检测 ipnet.coffee 看到的当前浏览器出口 IP：纯净度、网络类型、黑名单与常用平台的风控信号。</p></div>
+          <div class="iphealth-actions"><span v-if="ipReport" class="tag">检测于 {{ formatClock(new Date(ipReport.checked_at)) }}</span><button class="btn btn-sm btn-primary" type="button" :disabled="ipLoading" @click="runIpCheck"><LoaderCircle v-if="ipLoading" :size="13" class="spin" /><ShieldCheck v-else :size="13" />{{ ipLoading ? '正在检测…' : ipReport ? '重新检测' : '开始检测' }}</button></div>
+        </div>
+        <div v-if="ipError" class="banner warn iphealth-error">{{ ipError }}</div>
+        <div v-if="!ipReport && !ipLoading" class="iphealth-intro">
+          <span><i></i>住宅 / 移动 / 机房 / 代理识别</span><span><i></i>纯净度评分与扣分因素</span><span><i></i>ChatGPT · Claude · Grok · TikTok · Meta 的 IP 风控信号</span>
+          <small>只在点击时请求，不轮询、不需要 Key、不发送 Honk 登录凭据。</small>
+        </div>
+        <div v-else-if="ipReport" class="iphealth-result">
+          <section class="ip-score-card">
+            <RingMeter :value="ipReport.score" :color="ipScoreColor" suffix="" label="纯净度" />
+            <div class="ip-identity">
+              <div class="ip-address"><b>{{ ipReport.ip }}</b><span class="ip-type" :class="ipReport.type">{{ ipTypeLabel }}</span></div>
+              <span class="ip-location">{{ ipReport.location?.country_code || '—' }} · {{ [ipReport.location?.region, ipReport.location?.city].filter(Boolean).join(' / ') || ipReport.location?.country || '未知地区' }}</span>
+              <small>{{ ipReport.network?.asn || '—' }} · {{ ipReport.network?.isp || ipReport.network?.as_name || '未知运营商' }}</small>
+              <div class="ip-flags"><span v-for="flag in ipFlags" :key="flag" class="flagged">{{ flag }}</span><span v-if="!ipFlags.length" class="clean">无代理 / VPN / Tor / 机房标记</span><span class="score-note">{{ ipScoreLabel }}</span></div>
+            </div>
+          </section>
+          <section class="ip-scenarios">
+            <div class="ip-section-head"><span>常用平台 · IP 风控信号</span><small>{{ ipReport.checked_at ? '第三方规则版本 ' + (ipReport.rules_version || '—') : '' }}</small></div>
+            <div class="scenario-grid">
+              <div v-for="item in ipScenarios" :key="item.key" class="scenario-item" :class="verdictTone(item.verdict)">
+                <div><b>{{ item.name }}</b><span class="scenario-verdict"><i></i>{{ verdictLabel(item.verdict) }}</span></div>
+                <small>{{ ipReasonText(item.reasons) }}</small>
+              </div>
+            </div>
+            <p class="ip-caveat">这是第三方根据 IP 情报与地区规则给出的风险预判，不是账号登录、网页实测或“一定解锁”。实际仍受账号、设备、市场和平台策略影响。</p>
+          </section>
+          <section class="ip-factors">
+            <div class="ip-section-head"><span>为什么是这个分数</span><small>黑名单 {{ ipReport.blacklist ? `${ipReport.blacklist.listed}/${ipReport.blacklist.checked}` : '—' }} · {{ ipReport.sources || '—' }} 个情报源</small></div>
+            <div v-if="ipReport.factors?.length" class="factor-list"><div v-for="factor in ipReport.factors" :key="factor.code"><span>{{ factor.label }}</span><b>{{ factor.points }}</b><small>{{ factor.detail }}</small></div></div>
+            <p v-else class="factor-empty">第三方没有返回扣分项。</p>
+          </section>
+        </div>
+        <div class="iphealth-foot"><Info :size="12" /><span>检测对象是 ip.net.coffee 看到的<strong>当前浏览器出口 IP</strong>，不是逐个 Honk 节点。无 Key 的免费接口仅适合个人非商业使用；WebRTC / DNS 泄漏、浏览器指纹等完整检测链接需要 ip.net.coffee 付费额度，本面板不嵌入。 </span><a href="https://ip.net.coffee/link/" target="_blank" rel="noreferrer">前往 ip.net.coffee 检测链接<ExternalLink :size="11" /></a></div>
+      </article>
     </section>
     <div class="overview-stamp"><span class="dot good"></span>最后更新 {{ updatedAt ? formatClock(updatedAt) : '—' }} · 隐藏标签页时暂停轮询</div>
   </div>

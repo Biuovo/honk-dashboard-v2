@@ -12,6 +12,8 @@
 - 日志：原生 SSE 结构化日志流、等级/模块筛选
 - 设置：明暗主题、Native API 能力、可选 Clash 兼容探测、运行时记录器、订阅 Provider、Geo 数据、dae 配置编辑
 
+总览底部可手动触发「出口 IP 体检」：调用 ip.net.coffee 的免费公开 API，显示当前浏览器出口 IP 的纯净度、类型、黑名单、扣分因素，以及 ChatGPT、Claude、Grok、TikTok、Meta 的 IP 风控信号。只在点击时请求，不需要 Key，不发送 Honk 凭据；它检测的是第三方看到的浏览器出口 IP，不是逐个 Honk 节点，也不是实际账号解锁测试。WebRTC / DNS 泄漏、浏览器指纹等完整检测链接属于 ip.net.coffee 的付费额度能力，面板提供原站入口但不嵌入。
+
 所有模块按 `GET /api/v1/capabilities` 决定是否显示，缺失能力不会伪造数据。
 
 ![总览](tests/screenshots/01-overview-light.png)
