@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Activity, Cable, CircleHelp, Cpu, Database, Gauge, HardDrive, Info, Network, RefreshCw, ShieldCheck, Thermometer, TriangleAlert, Wifi } from 'lucide-vue-next'
 import { api, ApiError, errorText } from '../api/client'
-import { fetchSystemOverview } from '../api/system'
+import { defaultSystemEndpoint, fetchSystemOverview, getSystemEndpoint } from '../api/system'
 import { useAppStore } from '../stores/app'
 import { formatBytes, formatClock, formatDuration, formatRate, percent } from '../utils/format'
 
@@ -47,6 +47,7 @@ const memoryPercent = computed(() => { const total = Number(sys.value.memory?.to
 const memoryUsed = computed(() => Math.max(0, Number(sys.value.memory?.total_bytes || 0) - Number(sys.value.memory?.available_bytes || 0)))
 const loadAvg = computed<number[]>(() => Array.isArray(sys.value.load) ? sys.value.load : Array.isArray(sys.value.loadavg) ? sys.value.loadavg : [])
 const maxLoad = computed(() => Math.max(1, cpuCores.value.length, ...loadAvg.value))
+const adapterTried = computed(() => getSystemEndpoint() || defaultSystemEndpoint())
 function loadWidth(value: number) { return `${Math.min(100, value / maxLoad.value * 100)}%` }
 
 onMounted(() => { void loadAll(); timer = setInterval(() => { if (!document.hidden) void loadAll(true) }, 5000) })
@@ -77,7 +78,11 @@ watch(() => store.refreshTick, () => void loadAll())
       <section class="panel panel-pad system-panel">
         <div class="panel-head"><div><span class="kicker">OPENWRT SYSTEM ADAPTER</span><h2>整机资源</h2><p class="sub">/api/v1/system/overview · 可选本地适配器</p></div><span class="source-chip system"><span class="dot warn"></span>系统数据</span></div>
         <div v-if="systemStatus === 'loading'" class="empty"><RefreshCw :size="24" class="spin" /><strong>正在读取系统适配器…</strong></div>
-        <div v-else-if="systemStatus === 'missing'" class="empty system-empty"><Cpu :size="32" /><strong>没有检测到 OpenWrt 系统适配器</strong><span>静态前端不能直接读取路由器 CPU、温度和网卡。安装可选适配器后，这里会显示每个 CPU 核心负载、温度、负载均值与接口吞吐；未安装时不会伪造整机数据。</span><div class="system-empty-note"><code>GET /api/v1/system/overview</code> 由路由器本地适配器提供</div></div>
+        <div v-else-if="systemStatus === 'missing'" class="system-unavailable">
+          <div class="system-unavailable-main"><span class="sys-host-icon warn"><Cpu :size="19" /></span><div><strong>整机数据当前不可用</strong><span>每核 CPU、温度、内存与网卡属于 OpenWrt 系统数据，不是 Honk API；没有适配器时不会伪造。</span></div></div>
+          <div class="system-unavailable-foot"><code title="请求地址">{{ adapterTried }}</code><RouterLink to="/settings" class="btn btn-sm">检查适配器设置</RouterLink></div>
+          <p>如果你已更新到 v2.0.2，安装器会自动创建 <code>/www/cgi-bin/honk-sysinfo</code>（需要 uhttpd 的 CGI 支持）。页面通过 :80 的 CGI 读取数据，不携带登录令牌。</p>
+        </div>
         <div v-else-if="systemStatus === 'error'" class="banner error"><TriangleAlert :size="14" />系统适配器读取失败：{{ sysError }}</div>
         <template v-else>
           <div class="sys-host"><div class="sys-host-icon"><HardDrive :size="20" /></div><div><strong>{{ sys.hostname || sys.model || 'OpenWrt Router' }}</strong><small>{{ sys.model || 'OpenWrt' }}<template v-if="sys.kernel"> · {{ sys.kernel }}</template></small></div><span class="pill good"><Activity :size="11" />运行 {{ formatDuration(sys.uptime_seconds) }}</span></div>

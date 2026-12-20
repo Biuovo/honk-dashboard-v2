@@ -125,7 +125,10 @@ try {
   await sleep(700);
   assert((await evaluate(`document.querySelectorAll('.kpi-card').length`)) === 4, 'overview uses four prioritized KPI tiles instead of eight equal cards');
   assert((await text('.hero-chips')).includes('已运行'), 'hero shows meaningful runtime information');
-  assert((await text('.health-panel')).includes('HK 01'), 'overview health panel renders real node observations');
+  await until('live flow map rendered from active connections', async () => (await text('.flow-map'))?.includes('Proxy') && (await text('.flow-map'))?.includes('HK 01'), 10000);
+  assert((await text('.hero-chips')).includes('节点健康 2/3'), 'node health is compacted into a single status chip instead of a large overview panel');
+  await until('cumulative outbound ledger rendered', async () => (await text('.outbound-panel')).includes('累计流量') && (await text('.outbound-panel')).includes('GB'), 10000);
+  assert(!(await text('.outbound-panel')).includes('滚动近') && await evaluate(`!document.querySelector('.health-panel')`), 'outbound distribution stays visible as cumulative ledger; oversized health panel is gone');
   await screenshot('01-overview-light.png');
   await evaluate(`window.scrollTo(0, 520)`); await sleep(350); await screenshot('02-overview-insights-light.png'); await evaluate(`window.scrollTo(0, 0)`);
 

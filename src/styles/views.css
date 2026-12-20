@@ -53,7 +53,7 @@
 .traffic-panel { grid-column: span 8; }
 .resource-panel { grid-column: span 4; }
 .outbound-panel { grid-column: span 4; }
-.health-panel { grid-column: span 8; }
+.health-panel, .flow-panel { grid-column: span 8; }
 .traffic-panel .panel-head { margin-bottom: 5px; }
 .chart-legends { display: flex; gap: 15px; flex-wrap: wrap; justify-content: flex-end; }
 .chart-legends span { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 10.5px; white-space: nowrap; }
@@ -74,7 +74,8 @@
 .outbound-legend > div { display: grid; grid-template-columns: minmax(0, 1fr) auto 42px; gap: 8px; align-items: center; font-size: 10.8px; }
 .outbound-legend span { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .outbound-legend i { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
-.outbound-legend b { color: var(--text-2); font-weight: 620; white-space: nowrap; }
+.outbound-legend b { color: var(--text-2); font-weight: 620; white-space: nowrap; text-align: right; }
+.out-recent { display: block; color: var(--up); font-style: normal; font-size: 8.5px; font-weight: 600; line-height: 1.2; }
 .outbound-legend small { color: var(--faint); text-align: right; font-size: 10px; }
 .health-summary { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 13px; }
 .health-stat { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface-2); color: var(--muted); font-size: 10px; font-weight: 560; white-space: nowrap; }
@@ -102,7 +103,7 @@
   .traffic-panel { grid-column: span 12; }
   .resource-panel { grid-column: span 12; }
   .outbound-panel { grid-column: span 5; }
-  .health-panel { grid-column: span 7; }
+  .health-panel, .flow-panel { grid-column: span 7; }
   .cpu-row { justify-content: flex-start; }
   .resource-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
 }
@@ -112,7 +113,7 @@
   .hero-mini { min-width: 0; }
   .hero-actions { flex-direction: row; width: 100%; }
   .hero-btn { flex: 1; }
-  .outbound-panel, .health-panel { grid-column: span 12; }
+  .outbound-panel, .health-panel, .flow-panel { grid-column: span 12; }
 }
 @media (max-width: 600px) {
   .overview-view { gap: 11px; }
@@ -146,4 +147,31 @@
   .outbound-legend > div { grid-template-columns: minmax(0, 1fr) auto 38px; gap: 6px; font-size: 10.2px; }
   .health-grid { grid-template-columns: 1fr; }
   .overview-stamp { justify-content: flex-start; font-size: 9px; }
+}
+
+/* Live Flow Map — sources → routing policy → final exit. Thick ribbons size by session bytes; moving dashes are CSS-only. */
+.flow-panel { overflow: hidden; }
+.flow-panel .panel-head { margin-bottom: 2px; }
+.flow-map { min-width: 0; }
+.flow-svg { display: block; width: 100%; height: auto; min-height: 220px; overflow: visible; }
+.flow-col-label { fill: var(--faint); font: 8.5px var(--font-sans); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.flow-node { fill: var(--surface-2); stroke: var(--line); stroke-width: 1; }
+.flow-node.route-node { stroke-width: 1.2; fill: var(--surface); }
+.flow-node-label { fill: var(--text-2); font: 9.5px var(--font-mono); font-weight: 600; pointer-events: none; }
+.flow-node-group:hover .flow-node { stroke: var(--accent); fill: var(--accent-soft); }
+.flow-node-group:hover .flow-node-label { fill: var(--accent); }
+.flow-pulses path { animation: flowPulse 2.6s linear infinite; }
+@keyframes flowPulse { to { stroke-dashoffset: -26; } }
+.flow-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 13px; padding-top: 5px; color: var(--muted); font-size: 9.5px; }
+.flow-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.flow-legend i { width: 7px; height: 7px; border-radius: 50%; }
+.flow-legend small { color: var(--faint); font-size: 9px; }
+.flow-legend em { margin-left: auto; color: var(--faint); font-size: 8.5px; font-style: normal; white-space: nowrap; }
+.flow-empty { min-height: 230px; }
+@media (max-width: 600px) {
+  .flow-svg { min-height: 0; }
+  .flow-node-label { font-size: 8px; }
+  .flow-col-label { font-size: 7.5px; }
+  .flow-legend em { flex-basis: 100%; margin-left: 0; white-space: normal; }
+  .outbound-legend b { font-size: 9.8px; }
 }

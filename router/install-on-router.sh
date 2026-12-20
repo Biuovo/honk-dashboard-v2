@@ -39,14 +39,15 @@ find "$DEST" -type f -exec chmod 0644 {} +
 say "已安装 Honk Dashboard v2 到 $DEST"
 
 # Optional read-only OpenWrt system observations for the "网络与系统" page.
-if [ "${HONK_INSTALL_SYSTEM_ADAPTER:-1}" = "1" ] && [ -r "$SOURCE_DIR/honk-sysinfo.cgi" ] && [ -d /www/cgi-bin ]; then
+if [ "${HONK_INSTALL_SYSTEM_ADAPTER:-1}" = "1" ] && [ -r "$SOURCE_DIR/honk-sysinfo.cgi" ] && [ -d /www ]; then
+  mkdir -p /www/cgi-bin
   if [ -f /www/cgi-bin/honk-sysinfo ]; then cp -p /www/cgi-bin/honk-sysinfo "$BACKUP/honk-sysinfo.before"; fi
   cp "$SOURCE_DIR/honk-sysinfo.cgi" /www/cgi-bin/honk-sysinfo
   chmod 0755 /www/cgi-bin/honk-sysinfo
   : > "$BACKUP/system-adapter-installed"
   say "已安装可选的 OpenWrt 系统适配器：/www/cgi-bin/honk-sysinfo（uhttpd CGI）"
 else
-  say "未安装 OpenWrt 系统适配器（没有 /www/cgi-bin 或已禁用）；网络页会如实显示整机数据不可用。"
+  say "未安装 OpenWrt 系统适配器（没有 /www 或已禁用）；网络页会如实显示整机数据不可用。"
 fi
 
 cp -p "$CONFIG" "$BACKUP/$(basename "$CONFIG").before-honk-dashboard"

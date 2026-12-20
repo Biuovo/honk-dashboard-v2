@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { ArrowDown, ArrowRight, ArrowUp, Cpu, Gauge, MemoryStick, Network, RefreshCw, ServerCog, Waypoints, Wifi } from 'lucide-vue-next'
+import { Activity, ArrowDown, ArrowRight, ArrowUp, Cpu, Gauge, MemoryStick, Network, RefreshCw, ServerCog, Waypoints, Wifi } from 'lucide-vue-next'
 import { apiGet, errorText } from '../api/client'
 import { useAppStore } from '../stores/app'
 import { formatBytes, formatClock, formatDate, formatDuration, formatMs, formatRate, num, numOrNull, percent } from '../utils/format'
@@ -8,6 +8,7 @@ import Sparkline from '../components/Sparkline.vue'
 import TrafficChart from '../components/TrafficChart.vue'
 import DonutChart from '../components/DonutChart.vue'
 import RingMeter from '../components/RingMeter.vue'
+import FlowMap from '../components/FlowMap.vue'
 
 const store = useAppStore()
 const runtime = ref<any>(null)
@@ -16,6 +17,8 @@ const memory = ref<any>(null)
 const memorySamples = ref<any[]>([])
 const outboundRows = ref<any[]>([])
 const nodes = ref<any[]>([])
+const connections = ref<any[]>([])
+const entityNames = ref<Record<string, string>>({})
 const loading = ref(true)
 const errors = ref<string[]>([])
 const updatedAt = ref(0)
@@ -23,7 +26,8 @@ const downHistory = ref<number[]>([])
 const upHistory = ref<number[]>([])
 const outboundLive = ref(false)
 const outboundEntries = ref<{ name: string; value: number }[]>([])
-const outboundWindow = ref(0)
+const outboundRecent = ref<Record<string, number>>({})
+const outboundSince = ref<string | null>(null)
 const prevOutbounds = new Map<string, number>()
 let prevAt = 0
 let prevSet = false
@@ -82,7 +86,11 @@ async function loadOutbounds() {
   try {
     const data = await apiGet<any>('/api/v1/runtime/outbounds')
     outboundRows.value = Array.isArray(data?.outbounds) ? data.outbounds : []
+    outboundSince.value = data?.counter_since || null
     const rows = terminalRows(outboundRows.value)
+    const cumulative = new Map<string, number>()
+    for (const row of rows) { const bytes = bytesOf(row); if (bytes > 0) cumulative.set(displayName(row), (cumulative.get(displayName(row)) || 0) + bytes) }
+    outboundEntries.value = [...cumulative.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
     const now = Date.now()
     if (prevAt && prevSet) {
       const seen = new Set<string>()
@@ -96,28 +104,30 @@ async function loadOutbounds() {
       }
       for (const [key, entry] of flowSamples) { if (!seen.has(key)) { entry.samples.push(0); if (entry.samples.length > 12) entry.samples.shift() } }
       outboundLive.value = true
+      const recent: Record<string, number> = {}
+      for (const entry of flowSamples.values()) { const delta = entry.samples[entry.samples.length - 1] || 0; if (delta > 0) recent[entry.name] = (recent[entry.name] || 0) + delta / 5 }
+      outboundRecent.value = recent
     }
     prevOutbounds.clear(); for (const row of rows) prevOutbounds.set(`${row.kind}\0${row.name || ''}`, bytesOf(row))
     prevAt = now; prevSet = true
-    recomputeOutbounds()
   } catch { /* optional */ }
-}
-function recomputeOutbounds() {
-  const sums = new Map<string, number>(); let maxLen = 0
-  for (const entry of flowSamples.values()) { maxLen = Math.max(maxLen, entry.samples.length); const sum = entry.samples.reduce((a, b) => a + b, 0); if (sum > 0) sums.set(entry.name, (sums.get(entry.name) || 0) + sum) }
-  outboundEntries.value = [...sums.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
-  const windowSec = Math.max(5, Math.round(Math.min(12, maxLen) * 5 / 5) * 5)
-  outboundWindow.value = windowSec
-  if (!outboundLive.value) {
-    const fallback = new Map<string, number>(); for (const row of terminalRows(outboundRows.value)) { const b = bytesOf(row); if (b > 0) fallback.set(displayName(row), (fallback.get(displayName(row)) || 0) + b) }
-    outboundEntries.value = [...fallback.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
-  }
 }
 async function loadNodes() {
   if (document.hidden) return
   try { const data = await apiGet<any>('/api/v1/nodes?limit=1000'); nodes.value = Array.isArray(data?.nodes) ? data.nodes : [] } catch { /* optional */ }
 }
-async function loadAll() { loading.value = true; errors.value = []; await Promise.allSettled([loadRuntime(), loadHistory(), loadMemory(), loadMemoryHistory(), loadOutbounds(), loadNodes()]); loading.value = false }
+async function loadFlows() {
+  if (document.hidden) return
+  try {
+    const [conn, groupData] = await Promise.all([apiGet<any>('/api/v1/connections?type=all&limit=100&detail=full'), apiGet<any>('/api/v1/groups').catch(() => [])])
+    connections.value = [...(Array.isArray(conn?.tcp) ? conn.tcp : []), ...(Array.isArray(conn?.udp) ? conn.udp : [])]
+    const names: Record<string, string> = {}
+    for (const n of nodes.value) names[n.id] = n.name || n.id
+    for (const g of (Array.isArray(groupData) ? groupData : (groupData?.groups || []))) names[g.id] = g.name || g.id
+    entityNames.value = names
+  } catch { /* flow map is optional */ }
+}
+async function loadAll() { loading.value = true; errors.value = []; await Promise.allSettled([loadRuntime(), loadHistory(), loadMemory(), loadMemoryHistory(), loadOutbounds(), loadNodes()]); await loadFlows(); loading.value = false }
 
 const lifecycle = computed(() => {
   const state = runtime.value?.lifecycle?.state
@@ -142,7 +152,10 @@ const outboundDisplay = computed(() => {
   if (outboundEntries.value.length > 5) entries.push({ name: `其他 ${outboundEntries.value.length - 5} 个`, value: outboundEntries.value.slice(5).reduce((s, e) => s + e.value, 0), color: colors[5] })
   return entries
 })
-const outboundLabel = computed(() => outboundLive.value ? `近 ${outboundWindow.value} 秒` : '累计流量')
+const outboundLabel = computed(() => '累计流量')
+const outboundSubtitle = computed(() => outboundSince.value ? `自 ${formatDate(outboundSince.value)} 起按最终出口累计 · 每 5 秒更新` : '自 Honk 计数起点累计 · 每 5 秒更新')
+const outboundNameList = computed(() => outboundEntries.value.map(e => e.name))
+function recentRate(name: string): string { const rate = outboundRecent.value[name]; return rate && rate > 0 ? `+${formatRate(rate)}` : '' }
 const healthNodes = computed(() => nodes.value.map(node => {
   const rows = Array.isArray(node.health) ? node.health.slice() : []
   rows.sort((a: any, b: any) => (Date.parse(b.observed_at || '') || 0) - (Date.parse(a.observed_at || '') || 0))
@@ -183,6 +196,7 @@ watch(() => store.refreshTick, () => void loadAll())
           <span><ServerCog :size="13" /> 已运行 {{ uptime }}</span>
           <span><Wifi :size="13" /> {{ datapathLabel }}</span>
           <span v-if="runtime?.generation?.config_revision !== null && runtime?.generation?.config_revision !== undefined"><Cpu :size="13" /> 配置修订 #{{ runtime.generation.config_revision }}</span>
+          <span><Activity :size="13" /> 节点健康 {{ healthCounts.good }}/{{ healthNodes.length }}</span>
         </div>
       </div>
       <div class="hero-side">
@@ -248,35 +262,22 @@ watch(() => store.refreshTick, () => void loadAll())
       </article>
 
       <article class="panel panel-pad outbound-panel">
-        <div class="panel-head"><div><span class="kicker">OUTBOUND SHARE</span><h2>出站流量分布</h2><p class="sub">{{ outboundLive ? `实时增量 · 滚动近 ${outboundWindow} 秒` : '累计基线 · 下一轮切换实时增量' }}</p></div><span class="tag accent">{{ outboundLabel }}</span></div>
+        <div class="panel-head"><div><span class="kicker">OUTBOUND SHARE</span><h2>出站流量分布</h2><p class="sub">{{ outboundSubtitle }}</p></div><span class="tag accent">{{ outboundLabel }}</span></div>
         <div v-if="outboundDisplay.length" class="outbound-body">
           <DonutChart :items="outboundDisplay.map(e => ({ name: e.name, value: e.value, color: e.color }))" :center-value="formatBytes(outboundTotal)" :center-label="outboundLabel" />
           <div class="outbound-legend">
-            <div v-for="item in outboundDisplay" :key="item.name"><span><i :style="{ background: item.color }"></i>{{ item.name }}</span><b>{{ formatBytes(item.value) }}</b><small>{{ outboundTotal > 0 ? (item.value / outboundTotal * 100).toFixed(1) : '0.0' }}%</small></div>
+            <div v-for="item in outboundDisplay" :key="item.name"><span><i :style="{ background: item.color }"></i>{{ item.name }}</span><b>{{ formatBytes(item.value) }}<em v-if="recentRate(item.name) && item.name !== '其他' && !item.name.startsWith('其他')" class="out-recent">{{ recentRate(item.name) }}</em></b><small>{{ outboundTotal > 0 ? (item.value / outboundTotal * 100).toFixed(1) : '0.0' }}%</small></div>
           </div>
         </div>
-        <div v-else class="empty"><Network :size="24" /><strong>等待出站流量样本</strong><span>产生业务流量后会自动统计最终节点与直连。</span></div>
+        <div v-else class="empty"><Network :size="24" /><strong>还没有累计出站流量</strong><span>产生业务流量后，会按最终节点与直连累计并保留。</span></div>
       </article>
 
-      <article class="panel panel-pad health-panel">
+      <article class="panel panel-pad flow-panel">
         <div class="panel-head">
-          <div><span class="kicker">NODE HEALTH</span><h2>节点健康概览</h2><p class="sub">共 {{ healthNodes.length }} 个节点 · 按有效延迟升序</p></div>
-          <RouterLink to="/proxies" class="btn btn-sm">查看全部节点 <ArrowRight :size="13" /></RouterLink>
+          <div><span class="kicker">LIVE FLOW MAP</span><h2>实时流量路径</h2><p class="sub">来源设备 → 策略路由 → 最终出口 · {{ connections.length }} 条活跃会话 · 每 5 秒刷新</p></div>
+          <span class="tag accent">按会话累计字节排布</span>
         </div>
-        <div class="health-summary">
-          <span class="health-stat good"><i></i>正常 <b>{{ healthCounts.good }}</b></span>
-          <span class="health-stat warn"><i></i>高延迟 <b>{{ healthCounts.slow }}</b></span>
-          <span class="health-stat bad"><i></i>不可用 <b>{{ healthCounts.down }}</b></span>
-          <span class="health-stat"><i></i>未测 <b>{{ healthCounts.idle }}</b></span>
-        </div>
-        <div v-if="healthNodes.length" class="health-grid">
-          <div v-for="node in healthNodes" :key="node.id" class="health-item">
-            <span class="node-avatar">{{ node.name.slice(0, 2).toUpperCase() }}</span>
-            <div class="health-main"><b>{{ node.name }}</b><small>{{ node.protocol ? node.protocol.toUpperCase() : 'NODE' }}<template v-if="node.observed"> · {{ formatDate(node.observed) }}</template></small></div>
-            <span class="lat" :class="node.state">{{ node.latency !== null ? formatMs(node.latency) : node.state === 'down' ? '超时' : '未测' }}</span>
-          </div>
-        </div>
-        <div v-else class="empty"><Network :size="24" /><strong>还没有节点观测</strong><span>在代理页面运行一次测速即可得到真实延迟。</span></div>
+        <FlowMap :connections="connections" :names="entityNames" />
       </article>
     </section>
     <div class="overview-stamp"><span class="dot good"></span>最后更新 {{ updatedAt ? formatClock(updatedAt) : '—' }} · 隐藏标签页时暂停轮询</div>
