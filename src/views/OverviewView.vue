@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { Activity, ArrowDown, ArrowRight, ArrowUp, Cpu, ExternalLink, Info, LoaderCircle, MemoryStick, Network, RefreshCw, ServerCog, ShieldCheck, Waypoints, Wifi } from 'lucide-vue-next'
+import { Activity, ArrowDown, ArrowRight, ArrowUp, Cpu, ExternalLink, Info, LoaderCircle, MemoryStick, Network, RefreshCw, ServerCog, ShieldCheck, Waypoints, Wifi, X } from 'lucide-vue-next'
 import { api, apiGet, errorText } from '../api/client'
 import { useAppStore } from '../stores/app'
 import { formatBytes, formatClock, formatDate, formatDuration, formatMs, formatRate, num, numOrNull, percent } from '../utils/format'
@@ -52,6 +52,7 @@ const serviceBusy = ref(false)
 const serviceCategories = computed(() => ['all', ...new Set(serviceDefs.map(def => def.category))])
 const filteredServices = computed(() => serviceFilter.value === 'all' ? services.value : services.value.filter(item => item.category === serviceFilter.value))
 const ipReport = ref<any>(null)
+const ipModalOpen = ref(false)
 const ipLoading = ref(false)
 const ipError = ref('')
 const prevOutbounds = new Map<string, number>()
@@ -101,9 +102,10 @@ async function loadMemoryHistory() {
   try { const data = await apiGet<any>('/api/v1/runtime/memory/history?window_seconds=300&max_points=96'); if (Array.isArray(data?.samples) && data.samples.length > 1) memorySamples.value = data.samples.map((s: any) => numOrNull(s.rss_bytes)).filter((v: number | null): v is number => v !== null) } catch { /* optional */ }
 }
 function bytesOf(row: any) { return num(row?.upload_bytes) + num(row?.download_bytes) }
-function terminalRows(rows: any[]) {
-  // Honk documents kind/name as the unique key. Group rows repeat aggregate traffic, so only final exits count here.
-  return rows.filter(r => r.kind === 'node' || r.kind === 'builtin')
+function routedRows(rows: any[]) {
+  // Official doona semantics: the routed outbound is the group or builtin a route names. Honk also credits each
+  // connection's selected node, so node rows repeat the same bytes and must stay out of shares.
+  return rows.filter(r => r.kind !== 'node')
 }
 function ledgerKey(row: any) { return `${row.kind || ''}\0${row.name || ''}` }
 function displayName(row: any) { let name = row.name || '未知出站'; if (row.kind === 'builtin') { if (name === 'direct') name = '直连'; else if (name === 'block' || name === 'reject') name = '拦截' } return name }
@@ -113,7 +115,7 @@ async function loadOutbounds() {
     const data = await apiGet<any>('/api/v1/runtime/outbounds')
     outboundRows.value = Array.isArray(data?.outbounds) ? data.outbounds : []
     outboundSince.value = data?.counter_since || null
-    const rows = terminalRows(outboundRows.value)
+    const rows = routedRows(outboundRows.value)
     const cumulative = new Map<string, { key: string; name: string; value: number; active: number; errors: number; totalConnections: number; kind: string }>()
     for (const row of rows) {
       const bytes = bytesOf(row); if (bytes <= 0) continue
@@ -211,8 +213,8 @@ const ledgerTone = computed(() => unattributedBytes.value > 0 ? 'info' : ledgerR
 const ledgerBadge = computed(() => ledgerTone.value === 'ok' ? '对账一致' : ledgerTone.value === 'warn' ? '口径提示' : unattributedBytes.value > 0 ? '累计构成' : '归属情况')
 const ledgerReconcileText = computed(() => {
   if (unattributedBytes.value > 0) {
-    if (knownLedgerTotal.value > 0) return `Honk 运行累计 ${formatBytes(runtimeCumulative.value)}，账本已归属 ${formatBytes(knownLedgerTotal.value)}；其余 ${formatBytes(unattributedBytes.value)} 未能落到最终出口，单列为“未归属”。`
-    return `Honk 运行累计 ${formatBytes(runtimeCumulative.value)}，当前出站账本没有可归属的最终出口；全部暂列“未归属”，不会猜成某个节点。`
+    if (knownLedgerTotal.value > 0) return `运行累计 ${formatBytes(runtimeCumulative.value)}；账本已归属 ${formatBytes(knownLedgerTotal.value)}，其余 ${formatBytes(unattributedBytes.value)} 单列“未归属”。`
+    return `运行累计 ${formatBytes(runtimeCumulative.value)} 暂无可归属的最终出口，全部列为“未归属”。`
   }
   if (runtimeCumulative.value > 0 && knownLedgerTotal.value > 0) {
     if (ledgerReconciled.value) return '已与 Honk 运行累计流量对账一致'
@@ -265,7 +267,7 @@ function resolveServiceExit(outbound: string, routingGroups: any[], depth = 0): 
     if (member) {
       const health = healthNodes.value.find(h => h.name === (node?.name || member.name))
       const latency = typeof health?.latency === 'number' ? health.latency : null
-      return { name: member.name || raw, protocol: String(node?.protocol || 'GROUP').toUpperCase(), latency, color: flowExitColors.value[member.name] || 'var(--chart-1)' }
+      return { name: member.name || raw, protocol: String(node?.protocol || 'GROUP').toUpperCase(), latency, color: flowExitColors.value[group.name] || 'var(--chart-1)' }
     }
     return { name: raw, protocol: 'GROUP', latency: null, color: 'var(--chart-1)' }
   }
@@ -417,45 +419,40 @@ watch(() => store.refreshTick, () => void loadAll())
     <section class="overview-bento overview-reimagined">
       <article class="panel panel-pad traffic-workbench">
         <div class="panel-head traffic-head">
-          <div><span class="kicker">TRAFFIC DESTINATIONS · LEDGER + LIVE</span><h2>流量去向</h2><p class="sub">左边看累计账本落在哪个最终出口，右边看当前活跃会话实际怎么走；出口颜色两边对应。</p></div>
+          <div><span class="kicker">TRAFFIC DESTINATIONS · LEDGER + LIVE</span><h2>流量去向</h2><p class="sub">左侧是 Honk 运行累计的构成，右侧是此刻正在发生的活跃连接。</p></div>
           <div class="traffic-head-tags"><span class="tag accent">累计 {{ formatBytes(outboundTotal) }}</span><span class="tag">活跃 {{ connections.length }} 条</span></div>
         </div>
         <div class="traffic-workbench-grid">
           <section class="ledger-zone">
-            <div class="zone-title"><span>累计账本</span><small>{{ outboundSubtitle }}</small></div>
+            <div class="zone-title"><span>累计构成</span><small>{{ outboundSubtitle }}</small></div>
             <div v-if="outboundDisplay.length" class="ledger-visual">
               <DonutChart :items="outboundDisplay.map(e => ({ name: e.name, value: e.value, color: e.color }))" :center-value="formatBytes(outboundTotal)" center-label="累计流量" />
-              <div class="ledger-note">
-                <span class="ledger-live"><i class="dot" :class="outboundLive ? 'good' : ''"></i>{{ !outboundLive ? '已建立累计基线' : outboundChanged ? `${outboundChanged} 个出口近 5 秒有新增` : '近 5 秒无新增，累计保留' }}</span>
-                <small v-if="outboundLastAt">账本刷新于 {{ formatClock(outboundLastAt) }}</small>
-                <div v-if="ledgerReconcileText" class="ledger-reconcile" :class="ledgerTone"><b>{{ ledgerBadge }}</b><span>{{ ledgerReconcileText }}</span></div>
+              <div class="ledger-list">
+                <div class="ledger-row ledger-row-head"><span>路由出口</span><span>累计</span><span>占比</span><span>近 5 秒</span></div>
+                <div v-for="item in outboundDisplay" :key="item.key" class="ledger-row" :class="{ changed: (item.recent || 0) > 0 }">
+                  <span class="out-name"><i :style="{ background: item.color }"></i><b>{{ item.name }}</b></span>
+                  <b>{{ formatBytes(item.value) }}</b>
+                  <small>{{ outboundTotal > 0 ? (item.value / outboundTotal * 100).toFixed(1) : '0.0' }}%</small>
+                  <em class="out-delta"><template v-if="item.recent === null">采样中…</template><template v-else-if="item.recent === undefined">无法归因</template><template v-else-if="item.recent > 0"><i></i>+{{ formatBytes(item.recent) }}</template><template v-else>—</template></em>
+                </div>
               </div>
             </div>
-            <div v-else class="empty compact"><Network :size="24" /><strong>还没有累计出站流量</strong><span>产生业务流量后，会按最终节点与直连累计并保留。</span></div>
+            <div v-else class="empty compact"><Network :size="24" /><strong>还没有可显示的累计流量</strong><span>等待 Honk 运行累计或出站账本样本。</span></div>
+            <div v-if="outboundDisplay.length" class="ledger-summary">
+              <span class="ledger-live"><i class="dot" :class="outboundLive ? 'good' : ''"></i>{{ !outboundLive ? '已建立累计基线' : outboundChanged ? `${outboundChanged} 个出口近 5 秒有新增` : '近 5 秒无新增，累计保留' }}<small v-if="outboundLastAt"> · 刷新于 {{ formatClock(outboundLastAt) }}</small></span>
+              <div v-if="ledgerReconcileText" class="ledger-reconcile" :class="ledgerTone"><b>{{ ledgerBadge }}</b><span>{{ ledgerReconcileText }}</span></div>
+            </div>
           </section>
           <section class="flow-zone">
-            <div class="zone-title"><span>活跃会话路径</span><small>来源设备 → 策略路由 → 最终出口 · {{ connections.length }} 条会话 · 带宽按会话累计字节</small></div>
+            <div class="zone-title"><span>活跃会话路径</span><small>来源设备 → 策略路由 → 最终出口 · 连线粗细按会话累计字节</small></div>
             <FlowMap :connections="connections" :names="entityNames" :exit-colors="flowExitColors" />
           </section>
-        </div>
-        <div v-if="outboundDisplay.length" class="ledger-table-wrap">
-          <div class="outbound-table">
-            <div class="outbound-thead"><span>最终出口</span><span>当前会话</span><span>累计流量</span><span>占比</span><span>近 5 秒新增</span></div>
-            <div v-for="item in outboundDisplay" :key="item.key" class="outbound-trow" :class="{ changed: (item.recent || 0) > 0 }">
-              <span class="out-name"><i :style="{ background: item.color }"></i><b>{{ item.name }}</b></span>
-              <small class="out-active"><i v-if="item.active > 0"></i>{{ item.active || '—' }}</small>
-              <b>{{ formatBytes(item.value) }}</b>
-              <small>{{ outboundTotal > 0 ? (item.value / outboundTotal * 100).toFixed(1) : '0.0' }}%</small>
-              <em class="out-delta"><template v-if="item.recent === null">采样中…</template><template v-else-if="item.recent === undefined">无法归因</template><template v-else-if="item.recent > 0"><i></i>+{{ formatBytes(item.recent) }}</template><template v-else>—</template></em>
-            </div>
-          </div>
-          <div v-if="outboundLive" class="outbound-foot"><span class="dot good"></span>{{ ledgerChangeNote }}</div>
         </div>
       </article>
       <article class="panel panel-pad service-matrix-panel">
         <div class="panel-head service-head">
           <div><span class="kicker">COMMON SERVICES · ROUTE + EXIT LATENCY</span><h2>常用服务分流与出口延迟</h2><p class="sub">对常用软件域名做 Honk 路由模拟，再关联当前所选出口节点的最近真实测速延迟；当前有活跃连接的服务会点亮 LIVE。</p></div>
-          <div class="service-head-actions"><span class="tag accent"><i class="dot good"></i>{{ services.filter(s => s.state === 'ok').length }}/{{ services.length }} 已预检</span><button class="btn btn-sm" type="button" :disabled="serviceBusy" @click="runServiceChecks"><LoaderCircle v-if="serviceBusy" :size="13" class="spin" /><RefreshCw v-else :size="13" />{{ serviceBusy ? '预检中…' : '刷新预检' }}</button></div>
+          <div class="service-head-actions"><span class="tag accent"><i class="dot good"></i>{{ services.filter(s => s.state === 'ok').length }}/{{ services.length }} 已预检</span><button class="btn btn-sm" type="button" @click="ipModalOpen = true"><ShieldCheck :size="13" />IP 纯净度体检</button><button class="btn btn-sm" type="button" :disabled="serviceBusy" @click="runServiceChecks"><LoaderCircle v-if="serviceBusy" :size="13" class="spin" /><RefreshCw v-else :size="13" />{{ serviceBusy ? '预检中…' : '刷新预检' }}</button></div>
         </div>
         <div class="service-toolbar">
           <div class="service-cats"><button v-for="category in serviceCategories" :key="category" type="button" :class="{ active: serviceFilter === category }" @click="serviceFilter = category">{{ category === 'all' ? '全部' : category }}<small v-if="category !== 'all'">{{ services.filter(s => s.category === category).length }}</small></button></div>
@@ -483,8 +480,12 @@ watch(() => store.refreshTick, () => void loadAll())
         <div v-else class="empty compact"><Search :size="24" /><strong>这个分类没有常用服务</strong></div>
         <p class="service-disclaimer"><Info :size="12" /><span><b>口径：</b>“路由策略 / 当前出口”来自 Honk 离线 <code>routing/trace</code>，固定当前 generation 配置，不会发起真实连接；“延迟”是该出口节点最近一次真实探测的 RTT，<b>不是该软件服务器的延迟</b>，也不代表账号或地区解锁。LIVE 仅表示本机 Honk 当前有匹配域名的活跃连接。直连与阻断没有节点延迟。</span></p>
       </article>
-      <article class="panel panel-pad iphealth-panel">
-        <div class="iphealth-head">
+    </section>
+    <Teleport to="body">
+      <div v-if="ipModalOpen" class="ipmodal-backdrop" @click.self="ipModalOpen = false">
+      <div class="ipmodal-card panel panel-pad iphealth-panel" role="dialog" aria-modal="true" aria-label="出口 IP 体检">
+        <button type="button" class="ipmodal-close" aria-label="关闭体检" @click="ipModalOpen = false"><X :size="18" /></button>
+          <div class="iphealth-head">
           <div><span class="kicker">EGRESS IP HEALTH · MANUAL CHECK</span><h2>出口 IP 体检 <small>数据来自 ipnet.coffee</small></h2><p class="sub">手动检测 ipnet.coffee 看到的当前浏览器出口 IP：纯净度、网络类型、黑名单与常用平台的风控信号。</p></div>
           <div class="iphealth-actions"><span v-if="ipReport" class="tag">检测于 {{ formatClock(new Date(ipReport.checked_at)) }}</span><button class="btn btn-sm btn-primary" type="button" :disabled="ipLoading" @click="runIpCheck"><LoaderCircle v-if="ipLoading" :size="13" class="spin" /><ShieldCheck v-else :size="13" />{{ ipLoading ? '正在检测…' : ipReport ? '重新检测' : '开始检测' }}</button></div>
         </div>
@@ -520,8 +521,9 @@ watch(() => store.refreshTick, () => void loadAll())
           </section>
         </div>
         <div class="iphealth-foot"><Info :size="12" /><span>检测对象是 ip.net.coffee 看到的<strong>当前浏览器出口 IP</strong>，不是逐个 Honk 节点。无 Key 的免费接口仅适合个人非商业使用；WebRTC / DNS 泄漏、浏览器指纹等完整检测链接需要 ip.net.coffee 付费额度，本面板不嵌入。 </span><a href="https://ip.net.coffee/link/" target="_blank" rel="noreferrer">前往 ip.net.coffee 检测链接<ExternalLink :size="11" /></a></div>
-      </article>
-    </section>
+      </div>
+      </div>
+    </Teleport>
     <div class="overview-stamp"><span class="dot good"></span>最后更新 {{ updatedAt ? formatClock(updatedAt) : '—' }} · 隐藏标签页时暂停轮询</div>
   </div>
 </template>

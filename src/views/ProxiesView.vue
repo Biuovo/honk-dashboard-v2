@@ -61,7 +61,8 @@ function monogram(name: string) { return String(name || '?').replace(/[^a-zA-Z0-
 function protocolOf(member: any) { if (member.kind === 'group') return 'GROUP'; return String(nodeMap.value.get(member.id)?.protocol || (member.kind === 'builtin' ? member.kind : 'node')).toUpperCase() }
 function protocolIcon(protocol: string) { const p = String(protocol || '').toLowerCase(); if (p === 'trojan') return ShieldCheck; if (['hysteria2', 'tuic', 'hysteria'].includes(p)) return Zap; if (['vless', 'vmess'].includes(p)) return Activity; if (['ss', 'shadowsocks', 'ss2022'].includes(p)) return Server; if (p === 'group') return Layers3; return Network }
 function protocolTone(protocol: string) { const p = String(protocol || '').toLowerCase(); if (p === 'trojan') return 'iris'; if (['hysteria2', 'tuic', 'hysteria'].includes(p)) return 'gold'; if (['vless', 'vmess'].includes(p)) return 'pine'; if (['ss', 'shadowsocks', 'ss2022'].includes(p)) return 'rose'; if (p === 'group') return 'foam'; return 'neutral' }
-function groupIconUrl(group: any) { const raw = typeof group?.icon === 'string' ? group.icon.trim() : ''; return /^(https?:\/\/|data:image\/)/i.test(raw) && !iconFailed.value.has(group.id) ? raw : '' }
+function groupHasConfiguredIcon(group: any) { const raw = typeof group?.icon === 'string' ? group.icon.trim() : ''; return /^(https?:\/\/|data:[^,]+,)/i.test(raw) }
+function groupIconUrl(group: any) { const raw = typeof group?.icon === 'string' ? group.icon.trim() : ''; return groupHasConfiguredIcon(group) && !iconFailed.value.has(group.id) ? raw : '' }
 function failGroupIcon(id: string) { iconFailed.value = new Set(iconFailed.value).add(id) }
 function policyKinds(group: any) { return ['selector', 'fixed', 'urltest', 'fallback', 'loadbalance', 'score'].includes(group?.policy?.kind) ? group.policy.kind : 'selector' }
 function groupGlyph(group: any) { const kind = policyKinds(group); return kind === 'urltest' ? Zap : kind === 'fallback' ? RotateCcw : kind === 'loadbalance' ? Network : kind === 'score' ? Gauge : ShieldCheck }
@@ -251,7 +252,8 @@ watch(() => store.refreshTick, () => void loadAll())
           <header class="group-head-v2">
             <div class="group-identity">
               <span class="group-glyph" :class="policyKinds(group)">
-                <img v-if="groupIconUrl(group)" :src="groupIconUrl(group)" alt="" @error="failGroupIcon(group.id)" />
+                <img v-if="groupIconUrl(group)" :src="groupIconUrl(group)" alt="" decoding="async" referrerpolicy="no-referrer" @error="failGroupIcon(group.id)" />
+                <b v-else-if="groupHasConfiguredIcon(group)" class="group-glyph-fallback">{{ monogram(group.name) }}</b>
                 <component v-else :is="groupGlyph(group)" :size="20" />
               </span>
               <div><div class="group-title-line"><h2>{{ group.name }}</h2><span class="policy-chip" :class="policyKinds(group)">{{ policyText(group) }}</span></div>

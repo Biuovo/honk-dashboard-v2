@@ -9,6 +9,7 @@ import './styles/views.css'
 import './styles/pages.css'
 import './styles/proxies.css'
 import './styles/services.css'
+import './styles/polish.css'
 
 const app = createApp(App)
 app.use(createPinia())

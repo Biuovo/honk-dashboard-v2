@@ -1,0 +1,85 @@
+/* v2.4 visual balance: calmer status band, equal traffic halves, uniform modules, on-demand IP modal. */
+.overview-reimagined > .panel { border-radius: 17px; }
+.hero-v2 { min-height: 0; padding: 19px 24px; border-radius: 19px; gap: 18px; align-items: center; }
+.hero-eyebrow { color: var(--hero-muted); }
+.hero-title-row { margin-top: 5px; }
+.hero-title-row h2 { font-size: 29px; }
+.hero-sub { margin-top: 4px; font-size: 11px; }
+.hero-chips { margin-top: 10px; gap: 6px; }
+.hero-chips span { padding: 4px 8px; color: #ded8ef; font-size: 10px; }
+.hero-side { gap: 17px; }
+.hero-mini { min-width: 86px; padding-left: 13px; }
+.hero-mini span { color: var(--hero-muted); font-size: 9px; }
+.hero-mini strong { margin-top: 4px; font-size: 14px; }
+.hero-actions { flex-direction: row; align-items: center; gap: 6px; }
+.hero-btn { min-width: 0; height: 30px; padding: 0 11px; font-size: 10px; white-space: nowrap; border-radius: 8px; }
+.hero-btn.primary { color: #232136; }
+
+.traffic-workbench { padding: 18px 19px 17px; }
+.traffic-head { margin-bottom: 11px; }
+.traffic-workbench-grid { grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr); border-radius: 14px; }
+.ledger-zone { padding: 14px 15px 12px; background: linear-gradient(145deg, color-mix(in srgb, var(--chart-2) 7%, var(--surface)), var(--surface) 70%); }
+.flow-zone { padding: 14px 15px 10px; }
+.zone-title { margin-bottom: 8px; }
+.ledger-visual { align-items: center; gap: 14px; min-height: 153px; }
+.ledger-visual .donut { width: 151px; height: 151px; flex: 0 0 151px; }
+.ledger-visual .donut-center strong { font-size: 18px; }
+.ledger-list { flex: 1; min-width: 0; }
+.ledger-row { display: grid; grid-template-columns: minmax(56px, 1fr) 61px 37px 80px; gap: 4px; align-items: center; min-height: 29px; padding: 0 4px; border-bottom: 1px solid var(--line-soft); color: var(--text-2); font-size: 10px; transition: background .2s ease; }
+.ledger-row:last-child { border-bottom: 0; }
+.ledger-row-head { min-height: 23px; color: var(--faint); font-size: 8.2px; font-weight: 680; white-space: nowrap; }
+.ledger-row-head > span:nth-child(n+2) { text-align: right; }
+.ledger-row > b { color: var(--text-2); font-size: 9.8px; font-weight: 650; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ledger-row > small { color: var(--faint); font-size: 9px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ledger-row .out-name { min-width: 0; gap: 5px; font-size: 10px; font-weight: 650; }
+.ledger-row .out-name i { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
+.ledger-row .out-name b { color: inherit; font-size: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ledger-row .out-delta { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; color: var(--faint); font-size: 8.8px; font-style: normal; font-weight: 630; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ledger-row.changed { border-radius: 6px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--good) 8%, transparent)); }
+.ledger-row.changed .out-delta { color: var(--good); }
+.ledger-row .out-delta i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.ledger-summary { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line-soft); }
+.ledger-live { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--text-2); font-size: 9.4px; font-weight: 620; line-height: 1.55; }
+.ledger-live .dot { width: 5px; height: 5px; flex: 0 0 auto; }
+.ledger-live > small { color: var(--faint); font-size: 8.8px; font-weight: 500; }
+.ledger-reconcile { margin-top: 0; padding: 5px 8px; border-radius: 0 7px 7px 0; display: flex; align-items: baseline; gap: 7px; }
+.ledger-reconcile b { flex: 0 0 auto; font-size: 8.2px; }
+.ledger-reconcile span { margin-top: 0; font-size: 8.7px; line-height: 1.55; }
+.traffic-workbench .flow-svg { min-height: 0; height: auto; }
+.traffic-workbench .flow-empty { min-height: 215px; }
+.traffic-workbench .flow-legend { padding-top: 4px; gap: 5px 11px; }
+.traffic-workbench .flow-legend em { white-space: normal; text-align: right; line-height: 1.55; }
+
+/* Slightly more breathing room and consistent density across the common-service modules. */
+.service-matrix-panel { padding: 18px 19px 16px; }
+.service-head { margin-bottom: 11px; }
+.service-toolbar { margin-bottom: 11px; padding: 7px 9px; }
+.service-grid { gap: 11px; grid-template-columns: repeat(auto-fill, minmax(207px, 1fr)); }
+.service-card { padding: 12px 12px 10px; border-radius: 14px; }
+.service-disclaimer { margin-top: 11px; padding: 8px 10px; }
+
+/* IP health is an on-demand tool, not a permanent strip in the dashboard flow. */
+.ipmodal-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: var(--backdrop); backdrop-filter: blur(4px); }
+.ipmodal-card { position: relative; width: min(1120px, 100%); max-height: min(88vh, 840px); overflow: auto; padding: 24px; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-lg); border: 1px solid var(--line); }
+.ipmodal-close { position: absolute; top: 15px; right: 15px; z-index: 2; width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); color: var(--muted); cursor: pointer; }
+.ipmodal-close:hover { color: var(--text); border-color: var(--line-strong); }
+.ipmodal-card .iphealth-head { padding-right: 38px; }
+.ipmodal-card .iphealth-foot { margin-top: 13px; }
+
+@media (max-width: 900px) {
+  .traffic-workbench-grid { grid-template-columns: 1fr; }
+  .ledger-zone { padding: 14px 15px 12px; }
+  .flow-zone { border-left: 0; border-top: 1px solid var(--line-soft); }
+}
+@media (max-width: 700px) {
+  .hero-v2 { padding: 17px 16px; gap: 14px; }
+  .hero-title-row h2 { font-size: 27px; }
+  .hero-side { gap: 12px; }
+  .hero-actions { flex-wrap: wrap; }
+  .ledger-visual { flex-wrap: wrap; justify-content: center; }
+  .ledger-list { flex-basis: 100%; }
+  .ledger-row { grid-template-columns: minmax(58px, 1fr) 68px 42px 86px; min-height: 32px; }
+  .ledger-reconcile { flex-direction: column; gap: 2px; }
+  .ipmodal-backdrop { padding: 10px; }
+  .ipmodal-card { padding: 18px 13px; max-height: 92vh; border-radius: 16px; }
+}

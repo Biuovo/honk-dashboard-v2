@@ -101,7 +101,7 @@ class MockHonkState:
         }
         self.groups = {
             # Intentionally not latency-sorted: the panel must order members fastest-first itself.
-            "group-proxy": {"id": "group-proxy", "name": "Proxy", "icon": None, "config_revision": "1", "policy": {"kind": "selector", "native": "selector"}, "members": [{"id": n, "name": self.nodes[n]["name"], "kind": "node"} for n in ("node-jp", "node-hk", "node-sg")], "runtime": {"selection": {"tcp": {"member_id": "node-hk", "source": "runtime"}, "udp": {"member_id": "node-hk", "source": "runtime"}}, "health": []}, "capabilities": {"can_select": True, "can_override": False, "supports_nested_groups": True, "mutable_config": [], "probe_transports": []}},
+            "group-proxy": {"id": "group-proxy", "name": "Proxy", "icon": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23286983'/%3E%3Cpath d='M24 10l4.2 9.8L38 24l-9.8 4.2L24 38l-4.2-9.8L10 24l9.8-4.2z' fill='%23fffaf3'/%3E%3Ccircle cx='24' cy='24' r='3.4' fill='%23286983'/%3E%3C/svg%3E", "config_revision": "1", "policy": {"kind": "selector", "native": "selector"}, "members": [{"id": n, "name": self.nodes[n]["name"], "kind": "node"} for n in ("node-jp", "node-hk", "node-sg")], "runtime": {"selection": {"tcp": {"member_id": "node-hk", "source": "runtime"}, "udp": {"member_id": "node-hk", "source": "runtime"}}, "health": []}, "capabilities": {"can_select": True, "can_override": False, "supports_nested_groups": True, "mutable_config": [], "probe_transports": []}},
             "group-auto": {"id": "group-auto", "name": "Auto", "icon": None, "config_revision": "1", "policy": {"kind": "urltest", "native": "urltest"}, "members": [{"id": n, "name": self.nodes[n]["name"], "kind": "node"} for n in ("node-jp", "node-hk", "node-sg")], "runtime": {"selection": {"tcp": {"member_id": "node-sg", "source": "policy"}, "udp": {"member_id": "node-sg", "source": "policy"}}, "health": []}, "capabilities": {"can_select": False, "can_override": True, "supports_nested_groups": True, "mutable_config": [], "probe_transports": []}},
         }
         self.refresh_health()
@@ -180,9 +180,11 @@ class MockHonkState:
         def pair(name):
             return str(self.outbound_totals[name][0]), str(self.outbound_totals[name][1])
         hk_u, hk_d = pair("HK 01"); sg_u, sg_d = pair("SG 01"); dr_u, dr_d = pair("direct"); jp_u, jp_d = pair("JP 02")
+        # Honk credits the routed group/builtin names for shares; node rows repeat the same traffic and are excluded by clients.
+        proxy_u = str(int(hk_u) + int(sg_u)); proxy_d = str(int(hk_d) + int(sg_d))
         rows = [
-            {"name": "Proxy", "kind": "group", "active_connections": 2, "total_connections": "98", "upload_bytes": "307000000", "download_bytes": "4110000000", "errors": "0"},
-            {"name": "Auto", "kind": "group", "active_connections": 2, "total_connections": "70", "upload_bytes": "97000000", "download_bytes": "910000000", "errors": "0"},
+            {"name": "Proxy", "kind": "group", "active_connections": 2, "total_connections": "98", "upload_bytes": proxy_u, "download_bytes": proxy_d, "errors": "0"},
+            {"name": "Auto", "kind": "group", "active_connections": 2, "total_connections": "70", "upload_bytes": jp_u, "download_bytes": jp_d, "errors": "1"},
             {"name": "HK 01", "kind": "node", "active_connections": 2, "total_connections": "61", "upload_bytes": hk_u, "download_bytes": hk_d, "errors": "0"},
             {"name": "SG 01", "kind": "node", "active_connections": 0, "total_connections": "24", "upload_bytes": sg_u, "download_bytes": sg_d, "errors": "0"},
             {"name": "direct", "kind": "builtin", "active_connections": 1, "total_connections": "93", "upload_bytes": dr_u, "download_bytes": dr_d, "errors": "0"},
