@@ -1,0 +1,157 @@
+/* v3.0 Readable compact overview: a larger type scale inside slightly tighter cards.
+   Rule: useful body text 12–14px, numbers 14–30px, supporting microcopy >=11px. Decorative kickers stay small. */
+.overview-reimagined .panel { border-radius: 16px; }
+.overview-reimagined .panel-head { margin-bottom: 10px; }
+.overview-reimagined .panel-head h2 { font-size: 19px; line-height: 1.3; font-weight: 720; letter-spacing: -.025em; }
+.overview-reimagined .panel-head .sub { margin-top: 4px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.overview-reimagined .kicker { margin-bottom: 4px; font-size: 9.5px; letter-spacing: .11em; }
+
+/* Status band: keep it as a compact header, not a billboard. */
+.hero-v2 { padding: 15px 21px; border-radius: 18px; gap: 16px; }
+.hero-eyebrow { font-size: 10px; letter-spacing: .13em; }
+.hero-title-row { margin-top: 3px; gap: 10px; }
+.hero-title-row h2 { font-size: 29px; }
+.hero-version { padding: 3px 8px; font-size: 11.5px; }
+.hero-sub { margin-top: 3px; font-size: 12.5px; }
+.hero-chips { margin-top: 8px; gap: 6px; }
+.hero-chips span { padding: 4px 9px; gap: 5px; font-size: 11.5px; border-radius: 7px; }
+.hero-side { gap: 16px; }
+.hero-mini { min-width: 88px; padding-left: 13px; }
+.hero-mini span { font-size: 11px; }
+.hero-mini strong { margin-top: 3px; font-size: 16px; }
+.hero-actions { gap: 6px; }
+.hero-btn { height: 31px; padding: 0 12px; font-size: 12px; border-radius: 8px; }
+
+/* KPI cards: slightly tighter vertical space, larger labels and values. */
+.kpi-grid { gap: 12px; }
+.kpi-card { padding: 14px 16px 12px; }
+.kpi-label { font-size: 13px; }
+.kpi-badge { padding: 2px 6px; font-size: 9.5px; }
+.kpi-value { margin-top: 7px; font-size: 30px; }
+.kpi-foot { padding-top: 7px; font-size: 11px; color: var(--muted); }
+.kpi-card .sparkline { margin-top: 5px; height: 38px; }
+.conn-split { gap: 11px; }
+.conn-split b { font-size: 17px; }
+.conn-split small { font-size: 10.5px; }
+
+/* Destination workbench: equal halves, readable rows, zero duplicated table. */
+.traffic-workbench { padding: 15px 17px 15px; }
+.traffic-head { margin-bottom: 9px; }
+.traffic-head .sub { max-width: none; }
+.traffic-head-tags { gap: 6px; }
+.overview-reimagined .tag { padding: 3px 7px; font-size: 11px; font-weight: 680; letter-spacing: 0; text-transform: none; }
+.traffic-workbench-grid { border-radius: 13px; }
+.ledger-zone { padding: 12px 14px 11px; }
+.flow-zone { padding: 12px 14px 9px; }
+.zone-title { margin-bottom: 6px; align-items: center; }
+.zone-title > span { font-size: 14px; font-weight: 720; letter-spacing: -.01em; }
+.zone-title > small { font-size: 11px; line-height: 1.45; color: var(--muted); }
+.ledger-visual { gap: 14px; min-height: 153px; }
+.ledger-visual .donut { width: 148px; height: 148px; flex-basis: 148px; }
+.ledger-visual .donut-center strong { font-size: 21px; }
+.donut-center span { font-size: 12px; color: var(--text-2); }
+.ledger-list { min-width: 0; flex: 1; }
+.ledger-row { grid-template-columns: minmax(70px, 1fr) 70px 49px 99px; gap: 4px; min-height: 34px; padding: 0 4px; font-size: 12px; }
+.ledger-row-head { min-height: 26px; font-size: 11px; font-weight: 680; color: var(--muted); }
+.ledger-row > b { font-size: 12px; }
+.ledger-row > small { font-size: 12px; color: var(--muted); }
+.ledger-row .out-name { font-size: 12.5px; gap: 5px; }
+.ledger-row .out-name b { font-size: 12.5px; }
+.ledger-row .out-delta { font-size: 11.5px; font-weight: 650; }
+.ledger-row.changed { border-radius: 7px; }
+.ledger-summary { margin-top: 8px; padding-top: 8px; gap: 5px; }
+.ledger-live { font-size: 12px; gap: 5px; }
+.ledger-live > small { font-size: 11px; }
+.ledger-reconcile { padding: 6px 8px; gap: 6px; align-items: flex-start; }
+.ledger-reconcile b { font-size: 11px; padding-top: 1px; }
+.ledger-reconcile span { font-size: 11px; line-height: 1.55; }
+.flow-col-label { font-size: 13px; letter-spacing: .07em; }
+.flow-node-label { font-size: 17px; font-weight: 650; }
+.flow-legend { padding-top: 3px; gap: 5px 13px; font-size: 12px; color: var(--text-2); }
+.flow-legend small { font-size: 11px; color: var(--muted); }
+.flow-legend em { font-size: 11px; color: var(--muted); line-height: 1.5; }
+.flow-empty strong { font-size: 14px; }
+.flow-empty span { font-size: 12px; }
+
+/* Common services: denser but much more legible cards, 5 columns on a normal desktop. */
+.service-matrix-panel { padding: 15px 17px 14px; }
+.service-head { margin-bottom: 9px; }
+.service-head .sub { max-width: none; }
+.service-head-actions { gap: 7px; }
+.service-head-actions .tag { padding: 4px 8px; font-size: 11.5px; }
+.service-head-actions .btn-sm { height: 32px; padding: 0 11px; font-size: 12px; gap: 5px; border-radius: 9px; }
+.service-toolbar { margin-bottom: 10px; padding: 6px 8px; border-radius: 11px; }
+.service-cats { gap: 4px; }
+.service-cats button { padding: 5px 11px; font-size: 12px; font-weight: 650; border-radius: 8px; gap: 5px; }
+.service-cats button small { font-size: 10px; }
+.service-live-count { font-size: 11.5px; color: var(--muted); }
+.service-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.service-card { padding: 11px 11px 9px; border-radius: 13px; }
+.service-top { gap: 8px; }
+.service-icon { width: 34px; height: 34px; flex-basis: 34px; border-radius: 10px; font-size: 11px; }
+.service-name b { font-size: 14px; font-weight: 720; line-height: 1.25; }
+.service-name small { margin-top: 2px; font: 10.5px var(--font-sans); color: var(--muted); }
+.live-badge { padding: 2px 6px; font-size: 9px; gap: 3px; }
+.service-route { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; margin-top: 8px; padding-top: 8px; }
+.service-policy { gap: 5px; }
+.service-policy > small { font-size: 11px; color: var(--muted); }
+.service-policy .outbound-badge { padding: 2px 7px; font-size: 11.5px; font-weight: 650; border-radius: 6px; gap: 4px; max-width: 106px; }
+.service-policy em { font-size: 10px; }
+.service-exit { gap: 5px; }
+.service-exit small { font-size: 11px; color: var(--muted); }
+.service-exit b { font-size: 13px; font-weight: 720; }
+.service-lat { min-width: 73px; padding-left: 8px; }
+.service-lat strong { font-size: 19px; font-weight: 760; }
+.service-lat small { margin-top: 3px; font-size: 10.5px; color: var(--muted); }
+.service-foot { margin-top: 7px; font-size: 10.5px; color: var(--muted); }
+.service-proto { width: 5px; height: 5px; }
+.service-disclaimer { margin-top: 10px; padding: 8px 10px; font-size: 11.5px; line-height: 1.65; color: var(--muted); border-radius: 9px; }
+.service-disclaimer code { font-size: 10.5px; }
+.service-pending, .service-error { font-size: 11.5px; }
+.service-card .outbound-badge i { width: 5px; height: 5px; }
+
+@media (max-width: 1250px) {
+  .service-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 1080px) {
+  .service-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .traffic-workbench-grid { grid-template-columns: 1fr; }
+  .service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .overview-reimagined .panel-head h2 { font-size: 18px; }
+  .overview-reimagined .panel-head .sub { font-size: 12px; }
+  .hero-v2 { padding: 15px 15px; }
+  .hero-title-row h2 { font-size: 27px; }
+  .hero-sub { font-size: 12px; }
+  .hero-chips span { font-size: 11px; }
+  .hero-mini span { font-size: 10.5px; }
+  .hero-mini strong { font-size: 15px; }
+  .kpi-label { font-size: 12.5px; }
+  .kpi-foot { font-size: 10.5px; }
+  .traffic-workbench, .service-matrix-panel { padding: 14px 13px; }
+  .zone-title { align-items: flex-start; flex-direction: column; gap: 2px; }
+  .zone-title > small { font-size: 11px; text-align: left; }
+  .ledger-visual { flex-wrap: wrap; justify-content: center; }
+  .ledger-list { flex-basis: 100%; }
+  .ledger-row { grid-template-columns: minmax(68px, 1fr) 68px 48px 93px; min-height: 36px; }
+  .ledger-row-head { font-size: 10.5px; }
+  .ledger-row .out-name, .ledger-row .out-name b, .ledger-row > b, .ledger-row > small { font-size: 12px; }
+  .ledger-row .out-delta { font-size: 11px; }
+  .ledger-live { font-size: 11.5px; }
+  .ledger-live > small { font-size: 10.5px; }
+  .ledger-reconcile { flex-direction: column; gap: 2px; }
+  .flow-node-label { font-size: 14px; }
+  .flow-col-label { font-size: 11px; }
+  .flow-legend { font-size: 11px; }
+  .flow-legend small { font-size: 10.5px; }
+  .flow-legend em { font-size: 10.5px; }
+  .service-head-actions { justify-content: flex-start; }
+  .service-toolbar { align-items: flex-start; flex-direction: column; gap: 7px; }
+  .service-grid { grid-template-columns: 1fr; gap: 8px; }
+  .service-card { padding: 11px 12px 10px; }
+  .service-name b { font-size: 14px; }
+  .service-disclaimer { font-size: 11px; }
+}
