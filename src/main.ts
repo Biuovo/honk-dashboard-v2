@@ -10,7 +10,6 @@ import './styles/components.css'
 import './styles/views.css'
 import './styles/pages.css'
 import './styles/proxies.css'
-import './styles/overview-modules.css'
 // 3 · Density and readability refinements
 import './styles/polish.css'
 import './styles/readable.css'
@@ -18,6 +17,7 @@ import './styles/readable.css'
 import './styles/palettes.css'
 import './styles/palette-picker.css'
 import './styles/official.css'
+import './styles/overview-flow.css'
 // 5 · Default theme finishing layer (cloud-scoped; always wins the cascade)
 import './styles/cloud.css'
 

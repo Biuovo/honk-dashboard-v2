@@ -147,7 +147,6 @@ async function loadGroups(silent = false) {
     }))
     groups.value = detailed
     if (!detailed.some((g: any) => g.id === selectedGroupId.value)) selectedGroupId.value = detailed[0]?.id || ''
-    if (!detailed.some((g: any) => g.id === expandedGroupId.value)) expandedGroupId.value = detailed[0]?.id || ''
     loadError.value = ''
   } catch (e) { loadError.value = errorText(e) } finally { loading.value = false }
 }
@@ -262,8 +261,8 @@ watch(() => store.refreshTick, () => void loadAll())
     <template v-if="tab === 'groups'">
       <div v-if="!groups.length && loading" class="panel empty"><RefreshCw :size="24" class="spin" /><strong>正在读取策略组…</strong></div>
       <div v-else-if="!groups.length" class="panel empty"><Layers3 :size="26" /><strong>没有可显示的节点组</strong><span>请确认 Honk 配置中定义了 group，或当前会话有权限读取。</span></div>
-      <div v-else class="proxy-masonry">
-        <article v-for="group in groups" :key="group.id" class="panel group-v2 group-deck group-compact group-panel" :class="'tone-' + (policyTone[policyKinds(group)] || 'pine')">
+      <div v-else class="proxy-rule-list">
+        <article v-for="group in groups" :key="group.id" class="panel group-v2 group-deck group-compact group-panel" :class="['tone-' + (policyTone[policyKinds(group)] || 'pine'), { expanded: expandedGroupId === group.id }]">
           <header class="group-head-v2">
             <div class="group-identity">
               <span class="group-glyph" :class="policyKinds(group)" :title="groupIconTitle(group)">
@@ -300,9 +299,6 @@ watch(() => store.refreshTick, () => void loadAll())
                 <span class="member-latency" :class="latencyClass(row.info)">{{ latencyText(row.info) }}</span>
               </span>
             </button>
-          </div>
-          <div v-else class="group-dots" :aria-label="`${(group.members || []).length} 个成员`">
-            <span v-for="row in rowsFor(group)" :key="row.member.id" class="group-dot" :class="[latencyClass(row.info), { selected: row.selected }]" :title="row.member.name + ' · ' + latencyText(row.info)"></span>
           </div>
           <footer v-if="probing.has(group.id) || isPinned(group) || lastProbeAt.get(group.id)" class="group-foot-v2">
             <span v-if="probing.has(group.id)">正在通过 Honk 原生探测测量成员延迟…</span>

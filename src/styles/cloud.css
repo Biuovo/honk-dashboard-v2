@@ -111,9 +111,6 @@ html[data-palette="cloud"] .ledger-only .ledger-zone { background: var(--surface
 html[data-palette="cloud"] .traffic-workbench-grid { border-color: var(--line-soft); }
 html[data-palette="cloud"] .ledger-card { background: linear-gradient(152deg, color-mix(in srgb, var(--card-color) 6%, var(--surface)), var(--surface) 58%); }
 html[data-palette="cloud"] .ledger-card:hover { box-shadow: var(--shadow-sm); }
-html[data-palette="cloud"] .ov-module { box-shadow: var(--shadow-xs); transition: border-color .16s ease, box-shadow .16s ease; }
-html[data-palette="cloud"] .ov-module:hover { border-color: color-mix(in srgb, var(--accent) 23%, var(--line)); box-shadow: var(--shadow-sm); }
-html[data-palette="cloud"] .ov-module-icon { border-radius: 9px; }
 
 /* Toasts follow the clean surface system instead of the old plum card */
 html[data-palette="cloud"] .toast-item { border-color: var(--line); background: var(--surface); color: var(--text); box-shadow: var(--shadow-md); }

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { Activity, ArrowDown, ArrowRight, ArrowUp, Cpu, Globe, MemoryStick, Monitor, Network, RefreshCw, Server, ServerCog, ShieldCheck, Waypoints, Wifi } from 'lucide-vue-next'
+import { Activity, ArrowDown, ArrowRight, ArrowUp, Cpu, MemoryStick, Network, RefreshCw, ServerCog, Waypoints, Wifi } from 'lucide-vue-next'
 import { apiGet, errorText } from '../api/client'
 import { useAppStore } from '../stores/app'
 import { formatBytes, formatClock, formatDate, formatDuration, formatMs, formatRate, num, numOrNull, percent } from '../utils/format'
 import Sparkline from '../components/Sparkline.vue'
 import DonutChart from '../components/DonutChart.vue'
+import FlowMap from '../components/FlowMap.vue'
 
 const store = useAppStore()
 const runtime = ref<any>(null)
@@ -15,7 +16,7 @@ const memorySamples = ref<any[]>([])
 const outboundRows = ref<any[]>([])
 const nodes = ref<any[]>([])
 const connections = ref<any[]>([])
-const connectionsReady = ref(false)
+const entityNames = ref<Record<string, string>>({})
 const loading = ref(true)
 const errors = ref<string[]>([])
 const updatedAt = ref(0)
@@ -126,12 +127,19 @@ async function loadNodes() {
 async function loadConnections() {
   if (document.hidden) return
   try {
-    const data = await apiGet<any>('/api/v1/connections?type=all&limit=200&detail=full')
+    const [data, groupData] = await Promise.all([apiGet<any>('/api/v1/connections?type=all&limit=200&detail=full'), apiGet<any>('/api/v1/groups').catch(() => [])])
     connections.value = [...(Array.isArray(data?.tcp) ? data.tcp : []), ...(Array.isArray(data?.udp) ? data.udp : [])]
-    connectionsReady.value = true
-  } catch { connectionsReady.value = false }
+    const names: Record<string, string> = {}
+    for (const node of nodes.value) names[node.id] = node.name || node.id
+    for (const group of (Array.isArray(groupData) ? groupData : (groupData?.groups || []))) names[group.id] = group.name || group.id
+    entityNames.value = names
+  } catch { /* connections are optional for the overview */ }
 }
-async function loadAll() { loading.value = true; errors.value = []; await Promise.allSettled([loadRuntime(), loadHistory(), loadMemory(), loadMemoryHistory(), loadOutbounds(), loadNodes(), loadConnections()]); loading.value = false }
+async function loadAll() {
+  loading.value = true; errors.value = []
+  await Promise.allSettled([loadRuntime(), loadHistory(), loadMemory(), loadMemoryHistory(), loadOutbounds(), loadNodes()])
+  await loadConnections(); loading.value = false
+}
 
 const lifecycle = computed(() => {
   const state = runtime.value?.lifecycle?.state
@@ -204,54 +212,7 @@ const hasCgroupLimit = computed(() => numOrNull(cgroup.value?.limit_bytes) !== n
 const liveDownLast = computed(() => lastHistory.value ? numOrNull(lastHistory.value.download_bytes_per_second) : rates.value.down)
 const liveUpLast = computed(() => lastHistory.value ? numOrNull(lastHistory.value.upload_bytes_per_second) : rates.value.up)
 
-// Compact overview modules. Every number comes from Honk's live payloads; nothing is estimated or synthesized.
-function endpointHost(value: unknown) {
-  const s = String(value || '').trim()
-  if (!s) return ''
-  if (s.startsWith('[')) { const end = s.indexOf(']'); return end > 1 ? s.slice(1, end) : s }
-  const colons = (s.match(/:/g) || []).length
-  return colons === 1 || colons >= 8 ? s.slice(0, s.lastIndexOf(':')) : s
-}
-function shortEndpoint(value: string) { return value.length > 24 && value.includes(':') ? `${value.slice(0, 11)}…${value.slice(-6)}` : value }
-function compactCount(value: number) { if (!Number.isFinite(value) || value <= 0) return '0'; return value >= 10000 ? new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 }).format(value) : String(Math.round(value)) }
-
-const outboundStatus = computed(() => {
-  const paletteByName = new Map(outboundEntries.value.map((entry, index) => [entry.name, colors[index % colors.length]]))
-  return routedRows(outboundRows.value).map((row: any) => {
-    const name = displayName(row)
-    const active = num(row.active_connections), errors = num(row.errors), total = num(row.total_connections)
-    return { key: ledgerKey(row), name, kind: row.kind === 'group' ? '策略组' : row.kind === 'builtin' ? '内置' : '出站', active, errors, total, color: paletteByName.get(name) || (row.kind === 'builtin' ? 'var(--chart-3)' : 'var(--chart-1)') }
-  }).filter(row => row.active > 0 || row.total > 0 || row.errors > 0).sort((a, b) => b.active - a.active || b.errors - a.errors || b.total - a.total)
-})
-
-interface RankItem { name: string; label: string; count: number; bytes: number; share: number }
-function rankConnections(pick: (c: any) => { key: string; fallback: string }) {
-  const map = new Map<string, { name: string; label: string; count: number; bytes: number }>()
-  for (const c of connections.value) {
-    const picked = pick(c); const key = picked.key || picked.fallback
-    const prev = map.get(key) || { name: key, label: shortEndpoint(key), count: 0, bytes: 0 }
-    prev.count += 1; prev.bytes += num(c.upload_bytes ?? c.upload) + num(c.download_bytes ?? c.download)
-    map.set(key, prev)
-  }
-  const total = Math.max(1, connections.value.length)
-  return [...map.values()].sort((a, b) => b.count - a.count || b.bytes - a.bytes).map<RankItem>(row => ({ ...row, share: row.count / total * 100 }))
-}
-const sourceRanking = computed(() => rankConnections(c => { const host = endpointHost(c.src); return { key: host, fallback: '未知来源' } }))
-const targetRanking = computed(() => rankConnections(c => {
-  const domain = String(c.domain || '').trim().toLowerCase().replace(/\.$/, '')
-  if (domain) return { key: domain, fallback: '' }
-  const host = endpointHost(c.dst); return { key: host, fallback: '未知目标' }
-}))
-
-const healthyPercent = computed(() => healthNodes.value.length ? Math.round(healthCounts.value.good / healthNodes.value.length * 100) : 0)
-const nodeFocus = computed(() => {
-  const issues = healthNodes.value.filter(n => ['down', 'bad', 'slow'].includes(n.state)).sort((a, b) => (a.state === 'down' ? 0 : 1) - (b.state === 'down' ? 0 : 1) || (b.latency ?? 0) - (a.latency ?? 0))
-  if (issues.length) return { label: '需要关注', rows: issues }
-  const measured = healthNodes.value.filter(n => typeof n.latency === 'number').sort((a, b) => (a.latency ?? Infinity) - (b.latency ?? Infinity)).slice(0, 3)
-  return { label: measured.length ? '延迟最低' : '等待测速', rows: measured.length ? measured : healthNodes.value.slice(0, 3) }
-})
-function nodeTone(state: string) { return ['great', 'good'].includes(state) ? 'good' : ['slow', 'bad'].includes(state) ? 'warn' : state === 'down' ? 'bad' : 'idle' }
-function nodeMetric(node: { latency: number | null; state: string }) { return node.state === 'down' ? '不可用' : node.latency === null ? '未测' : formatMs(node.latency) }
+const flowExitColors = computed<Record<string, string>>(() => Object.fromEntries(outboundEntries.value.map((e, i) => [e.name, colors[i % colors.length]])))
 
 let timers: ReturnType<typeof setInterval>[] = []
 onMounted(() => {
@@ -343,73 +304,10 @@ watch(() => store.refreshTick, () => void loadAll())
             </div>
           </section>
         </div>
-      </article>
-    </section>
-    <section class="overview-modules stagger" aria-label="实时运行概览">
-      <article class="panel ov-module ov-outbounds">
-        <header class="ov-module-head"><div class="ov-module-title"><span class="ov-module-icon"><Server :size="16" /></span><h3>出站状态</h3></div><span class="ov-module-pill">{{ outboundStatus.length }} 个出站</span></header>
-        <div v-if="outboundStatus.length" class="ov-module-body ov-outbound-list">
-          <div v-for="row in outboundStatus" :key="row.key" class="ov-outbound-row" :class="{ 'has-error': row.errors > 0, idle: row.active === 0 }">
-            <i class="ov-color-dot" :style="{ background: row.color }"></i>
-            <span class="ov-outbound-name"><b :title="row.name">{{ row.name }}</b><small>{{ row.kind }}</small></span>
-            <span class="ov-outbound-num"><b>{{ row.active }}</b><small>活跃</small></span>
-            <span class="ov-outbound-num total"><b :title="`${row.total} 次累计连接`">{{ compactCount(row.total) }}</b><small>累计连接</small></span>
-            <span class="ov-outbound-state" :class="{ alert: row.errors > 0 }"><i></i>{{ row.errors > 0 ? row.errors + ' 错误' : '正常' }}</span>
-          </div>
+        <div class="flow-zone live-flow-zone">
+          <div class="zone-title live-flow-title"><span>活跃连接曲线</span><small>{{ connections.length }} 条活跃会话</small></div>
+          <FlowMap :connections="connections" :names="entityNames" :exit-colors="flowExitColors" />
         </div>
-        <div v-else class="ov-module-empty"><Server :size="22" /><span>暂无出站样本</span></div>
-      </article>
-
-      <article class="panel ov-module ov-sources">
-        <header class="ov-module-head"><div class="ov-module-title"><span class="ov-module-icon"><Monitor :size="16" /></span><h3>活跃来源</h3></div><span class="ov-module-pill">{{ sourceRanking.length }} 个来源</span></header>
-        <div v-if="sourceRanking.length" class="ov-module-body ov-rank-list">
-          <div v-for="(row, index) in sourceRanking" :key="row.name" class="ov-rank-row" :title="`${row.name} · ${row.count} 条会话${row.bytes > 0 ? ' · ' + formatBytes(row.bytes) : ''}`">
-            <span class="ov-rank-pos">{{ String(index + 1).padStart(2, '0') }}</span>
-            <div class="ov-rank-main"><div class="ov-rank-line"><b>{{ row.label }}</b><small>{{ row.share.toFixed(1) }}%</small></div><div class="ov-rank-bar"><i :style="{ width: row.share.toFixed(2) + '%' }"></i></div></div>
-            <span class="ov-rank-val"><b>{{ row.count }}</b><small>会话</small></span>
-          </div>
-        </div>
-        <div v-else class="ov-module-empty"><Monitor :size="22" /><span>{{ connectionsReady ? '当前没有活跃连接' : '连接样本暂不可用' }}</span></div>
-      </article>
-
-      <article class="panel ov-module ov-targets">
-        <header class="ov-module-head"><div class="ov-module-title"><span class="ov-module-icon"><Globe :size="16" /></span><h3>访问目标</h3></div><span class="ov-module-pill">{{ targetRanking.length }} 个目标</span></header>
-        <div v-if="targetRanking.length" class="ov-module-body ov-rank-list">
-          <div v-for="(row, index) in targetRanking" :key="row.name" class="ov-rank-row" :title="`${row.name} · ${row.count} 条会话${row.bytes > 0 ? ' · ' + formatBytes(row.bytes) : ''}`">
-            <span class="ov-rank-pos">{{ String(index + 1).padStart(2, '0') }}</span>
-            <div class="ov-rank-main"><div class="ov-rank-line"><b>{{ row.label }}</b><small>{{ row.share.toFixed(1) }}%</small></div><div class="ov-rank-bar target"><i :style="{ width: row.share.toFixed(2) + '%' }"></i></div></div>
-            <span class="ov-rank-val"><b>{{ row.count }}</b><small>会话</small></span>
-          </div>
-        </div>
-        <div v-else class="ov-module-empty"><Globe :size="22" /><span>{{ connectionsReady ? '当前没有访问目标' : '连接样本暂不可用' }}</span></div>
-      </article>
-
-      <article class="panel ov-module ov-health">
-        <header class="ov-module-head"><div class="ov-module-title"><span class="ov-module-icon"><ShieldCheck :size="16" /></span><h3>节点健康</h3></div><span class="ov-module-pill">{{ healthCounts.good }} / {{ healthNodes.length }} 健康</span></header>
-        <template v-if="healthNodes.length">
-          <div class="ov-health-summary">
-            <div class="ov-health-score"><strong>{{ healthyPercent }}<em>%</em></strong><small>健康节点占比</small></div>
-            <div class="ov-health-counts">
-              <div class="good"><span><i></i>健康</span><b>{{ healthCounts.good }}</b></div>
-              <div class="warn"><span><i></i>偏慢</span><b>{{ healthCounts.slow }}</b></div>
-              <div class="bad"><span><i></i>不可用</span><b>{{ healthCounts.down }}</b></div>
-              <div class="idle"><span><i></i>未测</span><b>{{ healthCounts.idle }}</b></div>
-            </div>
-          </div>
-          <div class="ov-health-bar" aria-hidden="true"><i class="good" :style="{ flexGrow: healthCounts.good }"></i><i class="warn" :style="{ flexGrow: healthCounts.slow }"></i><i class="bad" :style="{ flexGrow: healthCounts.down }"></i><i class="idle" :style="{ flexGrow: healthCounts.idle }"></i></div>
-          <div class="ov-health-focus">
-            <div class="ov-subhead"><span>{{ nodeFocus.label }}</span><small>{{ nodeFocus.rows.length }} 个</small></div>
-            <div class="ov-node-list">
-              <div v-for="node in nodeFocus.rows" :key="node.id" class="ov-node-row">
-                <i class="ov-node-state" :class="nodeTone(node.state)"></i>
-                <b :title="node.name">{{ node.name }}</b>
-                <small>{{ node.protocol }}</small>
-                <em :class="'tone-' + nodeTone(node.state)">{{ nodeMetric(node) }}</em>
-              </div>
-            </div>
-          </div>
-        </template>
-        <div v-else class="ov-module-empty"><ShieldCheck :size="22" /><span>暂无节点健康样本</span></div>
       </article>
     </section>
     <div class="overview-stamp"><span class="dot good"></span>最后更新 {{ updatedAt ? formatClock(updatedAt) : '—' }} · 隐藏标签页时暂停轮询</div>

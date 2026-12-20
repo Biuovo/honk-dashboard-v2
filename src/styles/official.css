@@ -276,5 +276,53 @@ html[data-theme="light"] .hero-ping { background: var(--good); box-shadow: 0 0 0
 @media (max-width: 760px) {
   .ledger-shelf { padding-bottom: 8px; }
   .ledger-card { flex-basis: 164px; min-height: 144px; padding: 12px 11px 9px; }
-  .ledger-card > strong { font-size: 22px; margin-top: 12px; }
+.ledger-card > strong { font-size: 22px; margin-top: 12px; }
+}
+
+/* Proxy rules as one clean row each: readable identity, current exit and latency; members only on demand. */
+.proxy-rule-list { display: flex; flex-direction: column; gap: 8px; }
+.proxy-rule-list .group-panel { display: block; width: 100%; margin: 0; padding: 11px 16px; border-radius: 14px; }
+.proxy-rule-list .group-panel.expanded { padding-bottom: 13px; }
+.proxy-rule-list .group-compact .group-head-v2 { align-items: center; gap: 14px; flex-wrap: nowrap; }
+.proxy-rule-list .group-compact .group-identity { align-items: center; gap: 11px; flex: 1; min-width: 0; }
+.proxy-rule-list .group-compact .group-glyph { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 12px; }
+.proxy-rule-list .group-title-line { align-items: center; gap: 8px; }
+.proxy-rule-list .group-title-line h2 { color: var(--text); font-size: 16.5px; line-height: 1.25; font-weight: 730; letter-spacing: -.02em; }
+.proxy-rule-list .policy-chip { padding: 2px 8px; font-size: 10.5px; font-weight: 650; }
+.proxy-rule-list .group-current-line { gap: 7px 9px; margin-top: 5px; }
+.proxy-rule-list .current-label { color: var(--muted); font-size: 11.5px; }
+.proxy-rule-list .current-exit-chip { padding: 4px 9px 4px 6px; gap: 7px; border-radius: 9px; }
+.proxy-rule-list .current-exit-flag { width: 25px; height: 19px; flex-basis: 25px; }
+.proxy-rule-list .current-exit-chip b { font-size: 13px; font-weight: 680; }
+.proxy-rule-list .current-exit-chip small { font-size: 10.5px; }
+.proxy-rule-list .current-lat b { font-size: 16px; }
+.proxy-rule-list .current-lat small { font-size: 10.5px; }
+.proxy-rule-list .current-quality { width: 78px; height: 5px; }
+.proxy-rule-list .group-actions { gap: 7px; flex-wrap: nowrap; }
+.proxy-rule-list .group-expand { width: 31px; height: 31px; flex-basis: 31px; }
+.proxy-rule-list .probe-btn { height: 31px; font-size: 12px; }
+.proxy-rule-list .member-row.member-deck { grid-template-columns: repeat(auto-fit, minmax(188px, 1fr)); gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.proxy-rule-list .member-card { min-height: 50px; padding: 7px 10px; gap: 8px; border-radius: 10px; }
+.proxy-rule-list .member-flag { width: 29px; height: 22px; }
+.proxy-rule-list .member-label { font-size: 13px; font-weight: 660; }
+.proxy-rule-list .member-copy { gap: 2px; }
+.proxy-rule-list .member-copy small { gap: 4px; font-size: 10px; }
+.proxy-rule-list .member-latency { padding: 2px 5px; font-size: 11.5px; font-weight: 700; }
+.proxy-rule-list .member-tick.checked { width: 18px; height: 18px; }
+.proxy-rule-list .group-foot-v2 { margin-top: 9px; padding-top: 8px; font-size: 11px; }
+@media (max-width: 720px) {
+  .proxy-rule-list { gap: 7px; }
+  .proxy-rule-list .group-panel { padding: 11px 12px; }
+  .proxy-rule-list .group-compact .group-head-v2 { align-items: flex-start; flex-wrap: wrap; gap: 8px 10px; }
+  .proxy-rule-list .group-compact .group-identity { flex: 1 1 calc(100% - 112px); }
+  .proxy-rule-list .group-actions { flex: 0 0 auto; width: auto; margin-left: auto; gap: 5px; }
+  .proxy-rule-list .group-actions .probe-btn { padding: 0 8px; }
+  .proxy-rule-list .group-actions .probe-btn svg { display: none; }
+  .proxy-rule-list .current-quality { width: 52px; }
+  .proxy-rule-list .current-exit-chip small { font-size: 10px; }
+  .proxy-rule-list .member-row.member-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 10px; padding-top: 10px; }
+  .proxy-rule-list .member-card { min-height: 48px; padding: 7px 8px; gap: 7px; }
+  .proxy-rule-list .member-label { font-size: 12px; }
+  .proxy-rule-list .member-flag { width: 26px; height: 20px; }
+  .proxy-rule-list .member-latency { font-size: 10.5px; padding: 1px 4px; }
 }
