@@ -82,3 +82,77 @@ html[data-theme="light"] .hero-ping { background: var(--good); box-shadow: 0 0 0
 .node-deck-card .node-tags { margin-top: 10px; }
 .node-groups { margin-top: 8px; }
 .node-deck-card .node-stats { padding: 9px 0 9px; }
+
+/* Compact policy rows: icon + identity + inline current exit; no oversized spotlight block. */
+.group-compact { padding: 12px 16px 12px; border-radius: 15px; }
+.group-compact .group-head-v2 { align-items: center; gap: 12px; }
+.group-compact .group-identity { align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.group-compact .group-glyph { width: 40px; height: 40px; border-radius: 12px; }
+.group-head-copy { flex: 1; min-width: 0; }
+.group-compact .group-title-line { gap: 7px; }
+.group-compact .group-title-line h2 { font-size: 16px; line-height: 1.2; }
+.group-compact .policy-chip { padding: 2px 7px; font-size: 10px; }
+.group-current-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 5px; min-width: 0; }
+.current-label { color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+.current-exit-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 5px; border: 1px solid color-mix(in srgb, var(--deck-accent) 30%, var(--line)); border-radius: 8px; background: color-mix(in srgb, var(--deck-accent) 7%, var(--surface)); min-width: 0; }
+.current-exit-flag { display: inline-grid; place-items: center; width: 23px; height: 17px; flex: 0 0 23px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--deck-accent) 13%, var(--surface)); color: var(--deck-accent); box-shadow: 0 0 0 1px rgba(30, 25, 45, .09); }
+.current-exit-flag img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.current-exit-chip b { color: var(--text); font-size: 12px; font-weight: 710; white-space: nowrap; }
+.current-exit-chip small { color: var(--muted); font-size: 9.5px; white-space: nowrap; }
+.current-lat { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; }
+.current-lat b { color: var(--faint); font-size: 15px; line-height: 1; font-weight: 750; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.current-lat small { color: var(--muted); font-size: 9px; }
+.current-lat.great b, .current-lat.good b { color: var(--good); }
+.current-lat.slow b { color: var(--warn); }
+.current-lat.bad b, .current-lat.down b { color: var(--bad); }
+.current-quality { display: block; width: 64px; height: 4px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.current-quality i { display: block; height: 100%; border-radius: inherit; background: var(--faint); }
+.current-quality i.great, .current-quality i.good { background: var(--good); }
+.current-quality i.slow { background: var(--warn); }
+.current-quality i.bad, .current-quality i.down { background: var(--bad); }
+.group-compact .group-actions { flex: 0 0 auto; }
+.group-compact .member-row.member-deck { margin-top: 10px; grid-template-columns: repeat(auto-fit, minmax(172px, 1fr)); gap: 8px; }
+.group-compact .member-card { min-height: 48px; padding: 7px 9px; }
+.group-compact .group-foot-v2 { margin-top: 8px; padding-top: 7px; }
+.member-flag.fallback-icon { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent); }
+.node-flag.fallback-icon { background: color-mix(in srgb, var(--chart-1) 13%, var(--surface)); color: var(--chart-1); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chart-1) 23%, transparent); }
+@media (max-width: 720px) {
+  .group-compact { padding: 12px 12px; }
+  .group-compact .group-head-v2 { align-items: flex-start; }
+  .group-compact .group-actions { width: auto; margin-left: 0; }
+  .current-quality { display: none; }
+  .group-compact .member-row.member-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Traffic destination: cumulative composition is intentionally narrow; live streamlines get the larger canvas. */
+.traffic-workbench-grid { grid-template-columns: minmax(372px, 39%) minmax(0, 1fr); }
+.ledger-zone { padding: 11px 12px 10px; }
+.flow-zone { padding: 11px 13px 10px; }
+.ledger-visual { gap: 11px; min-height: 140px; }
+.ledger-visual .donut { width: 130px; height: 130px; flex: 0 0 130px; }
+.ledger-visual .donut-center strong { font-size: 19px; }
+.ledger-visual .donut-center span { font-size: 11px; }
+.ledger-row { grid-template-columns: minmax(56px, 1fr) 60px 44px 72px; gap: 3px; min-height: 32px; padding: 0 3px; font-size: 11.5px; }
+.ledger-row-head { min-height: 25px; font-size: 10.5px; }
+.ledger-row > b { font-size: 11.5px; }
+.ledger-row > small { font-size: 11.5px; }
+.ledger-row .out-name, .ledger-row .out-name b { font-size: 12px; }
+.ledger-row .out-delta { font-size: 11px; }
+.ledger-summary { margin-top: 7px; padding-top: 7px; }
+.flow-canvas { grid-template-columns: minmax(0, 1.18fr) 52px minmax(0, .86fr) 52px minmax(0, .86fr); min-height: 244px; padding: 7px 0 6px; }
+.flow-column { gap: 10px; }
+.flow-node { min-height: 53px; padding: 8px 10px; border-radius: 11px; }
+.flow-node small { font-size: 10.5px; }
+.flow-node b { margin-top: 4px; font-size: 13.5px; }
+.traffic-workbench .flow-canvas { min-height: 244px; }
+.traffic-workbench .flow-empty { min-height: 244px; }
+@media (max-width: 900px) {
+  .traffic-workbench-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .flow-canvas { grid-template-columns: minmax(0, 1.1fr) 22px minmax(0, .9fr) 22px minmax(0, .86fr); min-height: 218px; padding: 4px 0; }
+  .flow-column { gap: 8px; }
+  .flow-node { min-height: 48px; padding: 6px 7px; }
+  .flow-node small { font-size: 9px; }
+  .flow-node b { font-size: 11.5px; }
+}

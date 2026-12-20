@@ -256,54 +256,46 @@ watch(() => store.refreshTick, () => void loadAll())
       <div v-if="!groups.length && loading" class="panel empty"><RefreshCw :size="24" class="spin" /><strong>正在读取策略组…</strong></div>
       <div v-else-if="!groups.length" class="panel empty"><Layers3 :size="26" /><strong>没有可显示的节点组</strong><span>请确认 Honk 配置中定义了 group，或当前会话有权限读取。</span></div>
       <div v-else class="proxy-groups stagger">
-        <article v-for="group in groups" :key="group.id" class="panel group-v2 group-deck" :class="'tone-' + (policyTone[policyKinds(group)] || 'pine')">
+        <article v-for="group in groups" :key="group.id" class="panel group-v2 group-deck group-compact" :class="'tone-' + (policyTone[policyKinds(group)] || 'pine')">
           <header class="group-head-v2">
             <div class="group-identity">
               <span class="group-glyph" :class="policyKinds(group)" :title="groupIconTitle(group)">
                 <img v-if="groupIconUrl(group)" :src="groupIconUrl(group)" alt="" decoding="async" referrerpolicy="no-referrer" @error="failGroupIcon(group.id)" />
                 <span v-else-if="groupIconText(group)" class="group-glyph-emoji">{{ groupIconText(group) }}</span>
-                <b v-else-if="groupHasConfiguredIcon(group)" class="group-glyph-fallback">{{ monogram(group.name) }}</b>
-                <component v-else :is="groupGlyph(group)" :size="20" />
+                <component v-else :is="groupGlyph(group)" :size="21" />
               </span>
-              <div><div class="group-title-line"><h2>{{ group.name }}</h2><span class="policy-chip" :class="policyKinds(group)">{{ policyText(group) }}</span></div>
-              <p class="group-current">{{ (group.members || []).length }} 个成员 · <b>{{ (group.members || []).length }} 条候选路径</b><span v-if="isPinned(group)" class="pin-tag"><i></i>手动固定</span></p></div>
+              <div class="group-head-copy">
+                <div class="group-title-line"><h2>{{ group.name }}</h2><span class="policy-chip" :class="policyKinds(group)">{{ policyText(group) }}</span><span v-if="isPinned(group)" class="pin-tag"><i></i>手动固定</span></div>
+                <div class="group-current-line">
+                  <span class="current-label">当前出口</span>
+                  <span class="current-exit-chip">
+                    <span class="current-exit-flag"><img v-if="memberFlagSrc(selectedMember(group))" :src="memberFlagSrc(selectedMember(group))" alt="" /><component v-else :is="protocolIcon(protocolOf(selectedMember(group) || {}))" :size="13" /></span>
+                    <b>{{ selectedMember(group)?.name || '由策略决定' }}</b><small>{{ selectedMember(group) ? protocolOf(selectedMember(group)) + ' · ' + (regionForMember(selectedMember(group) || {})?.label || policyText(group)) : policyText(group) }}</small>
+                  </span>
+                  <span class="current-lat" :class="latencyClass(selectedRow(group)?.info)"><b>{{ latencyText(selectedRow(group)?.info) }}</b><small>实测</small></span>
+                  <span class="current-quality"><i :class="latencyClass(selectedRow(group)?.info)" :style="{ width: latencyMeta(selectedRow(group)?.info).width + '%' }"></i></span>
+                </div>
+              </div>
             </div>
             <div class="group-actions">
-              <span class="group-members-count"><Activity :size="12" />延迟升序</span>
               <button class="btn btn-sm probe-btn" type="button" :disabled="probing.has(group.id) || !probeSetup()" :title="!probeSetup() ? '当前 Honk 没有声明可用的探测能力' : '通过 Honk 原生 HTTP 探测测量全部成员'" @click="probeGroup(group)"><Zap :size="13" :class="{ spin: probing.has(group.id) }" />{{ probing.has(group.id) ? '测速中…' : '一键测速' }}</button>
               <button v-if="isPinned(group) && group.capabilities?.can_override" class="btn btn-sm" type="button" :disabled="busy.has(group.id)" @click="clearOverride(group)"><RotateCcw :size="13" />恢复自动</button>
             </div>
           </header>
-          <div class="group-stage">
-            <section class="route-spotlight">
-              <span class="stage-kicker">CURRENT EXIT · 当前出口</span>
-              <div class="route-main">
-                <span class="route-flag region-badge">
-                  <img v-if="memberFlagSrc(selectedMember(group))" :src="memberFlagSrc(selectedMember(group))" alt="" />
-                  <span v-else>{{ monogram(selectedMember(group)?.name || group.name) }}</span>
-                </span>
-                <div class="route-copy"><strong>{{ selectedMember(group)?.name || '由策略决定' }}</strong><small><component :is="protocolIcon(protocolOf(selectedMember(group) || {}))" :size="11" />{{ selectedMember(group) ? protocolOf(selectedMember(group)) : 'POLICY' }} · {{ regionForMember(selectedMember(group) || {})?.label || policyText(group) }}</small></div>
-              </div>
-              <div class="route-bottom"><span class="route-lat" :class="latencyClass(selectedRow(group)?.info)">{{ latencyText(selectedRow(group)?.info) }}</span><small>最近实测延迟</small><div class="route-quality"><i :class="latencyClass(selectedRow(group)?.info)" :style="{ width: latencyMeta(selectedRow(group)?.info).width + '%' }"></i></div></div>
-            </section>
-            <div class="member-row member-deck">
-              <button v-for="row in rowsFor(group)" :key="row.member.id" type="button" class="member-pill member-card" :class="{ selected: row.selected, pinned: row.selected && row.pinned, pending: pendingMember === `${group.id}\0${row.member.id}` }" :disabled="busy.has(group.id) || !canSelect(group)" :title="row.member.name + ' · ' + latencyText(row.info)" @click="selectMember(group, row)">
-                <span class="member-flag region-badge"><img v-if="memberFlagSrc(row.member)" :src="memberFlagSrc(row.member)" alt="" /><component v-else-if="row.member.kind === 'group'" :is="Layers3" :size="15" /><span v-else>{{ monogram(row.member.name) }}</span></span>
-                <span class="member-copy"><span class="member-label">{{ row.member.name }}</span><small><component :is="protocolIcon(protocolOf(row.member))" :size="10" />{{ protocolOf(row.member) }}</small></span>
-                <span class="member-tail">
-                  <span v-if="pendingMember === `${group.id}\0${row.member.id}`" class="spinner-mini"></span>
-                  <span v-else-if="row.selected" class="member-tick checked"><Check v-if="!row.pinned" :size="11" :stroke-width="3" /><i v-else></i></span>
-                  <span class="member-latency" :class="latencyClass(row.info)">{{ latencyText(row.info) }}</span>
-                </span>
-              </button>
-            </div>
+          <div class="member-row member-deck">
+            <button v-for="row in rowsFor(group)" :key="row.member.id" type="button" class="member-pill member-card" :class="{ selected: row.selected, pinned: row.selected && row.pinned, pending: pendingMember === `${group.id}\0${row.member.id}` }" :disabled="busy.has(group.id) || !canSelect(group)" :title="row.member.name + ' · ' + latencyText(row.info)" @click="selectMember(group, row)">
+              <span class="member-flag region-badge" :class="{ 'fallback-icon': !memberFlagSrc(row.member) }"><img v-if="memberFlagSrc(row.member)" :src="memberFlagSrc(row.member)" alt="" /><component v-else-if="row.member.kind === 'group'" :is="Layers3" :size="15" /><component v-else :is="protocolIcon(protocolOf(row.member))" :size="15" /></span>
+              <span class="member-copy"><span class="member-label">{{ row.member.name }}</span><small><component :is="protocolIcon(protocolOf(row.member))" :size="10" />{{ protocolOf(row.member) }}</small></span>
+              <span class="member-tail">
+                <span v-if="pendingMember === `${group.id}\0${row.member.id}`" class="spinner-mini"></span>
+                <span v-else-if="row.selected" class="member-tick checked"><Check v-if="!row.pinned" :size="11" :stroke-width="3" /><i v-else></i></span>
+                <span class="member-latency" :class="latencyClass(row.info)">{{ latencyText(row.info) }}</span>
+              </span>
+            </button>
           </div>
-          <footer class="group-foot-v2">
-            <span v-if="probing.has(group.id)">正在通过 Honk 原生探测测量成员延迟，完成后自动更新排序…</span>
-            <span v-else-if="!canSelect(group)">当前组只读，由后端策略管理。</span>
-            <span v-else-if="isPinned(group)">已固定到当前节点；自动策略暂时不会自行切换，直到恢复自动选择或重载配置。</span>
-            <span v-else-if="group.capabilities?.can_override && !group.capabilities?.can_select">自动策略组：点击节点会固定为出口，点击“恢复自动”交还给策略。</span>
-            <span v-else>点击候选路径立即切换 TCP / UDP，无需重启 Honk。</span>
+          <footer v-if="probing.has(group.id) || isPinned(group) || lastProbeAt.get(group.id)" class="group-foot-v2">
+            <span v-if="probing.has(group.id)">正在通过 Honk 原生探测测量成员延迟…</span>
+            <span v-else-if="isPinned(group)">已固定到当前节点，恢复自动后交还给策略。</span>
             <small v-if="lastProbeAt.get(group.id)">上次测速 {{ formatClock(lastProbeAt.get(group.id)) }}</small>
           </footer>
         </article>
@@ -318,7 +310,7 @@ watch(() => store.refreshTick, () => void loadAll())
       <div v-if="sortedNodes.length" class="nodes-v2-grid stagger">
         <article v-for="item in sortedNodes" :key="item.node.id" class="panel node-v2-card node-deck-card" :class="'quality-' + latencyClass(item.info)">
           <div class="node-deck-top">
-            <span class="node-flag region-badge big"><img v-if="nodeFlagSrc(item.node)" :src="nodeFlagSrc(item.node)" alt="" /><span v-else>{{ monogram(item.node.name) }}</span></span>
+            <span class="node-flag region-badge big" :class="{ 'fallback-icon': !nodeFlagSrc(item.node) }"><img v-if="nodeFlagSrc(item.node)" :src="nodeFlagSrc(item.node)" alt="" /><component v-else :is="protocolIcon(item.node.protocol)" :size="20" /></span>
             <div class="node-title"><div><h3>{{ item.node.name }}</h3><span class="node-region">{{ regionForNode(item.node)?.label || '未识别地区' }}</span></div><p>{{ item.node.server || item.node.id }}<template v-if="item.node.port">:{{ item.node.port }}</template></p></div>
             <div class="node-lat-block"><strong :class="latencyClass(item.info)">{{ latencyText(item.info) }}</strong><small>{{ latencyMeta(item.info).label }}</small></div>
           </div>

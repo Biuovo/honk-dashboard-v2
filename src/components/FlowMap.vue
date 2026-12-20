@@ -51,7 +51,7 @@ function measure() {
     if (!s || !r || !e) return
     const ratio = flow.weight > 0 ? Math.sqrt(flow.weight / maxWeight.value) : .16
     next.push({
-      id: index, color: routeColor.value[flow.route] || 'var(--chart-1)', width: 2 + ratio * 10, opacity: .2 + ratio * .28,
+      id: index, color: routeColor.value[flow.route] || 'var(--chart-1)', width: 3 + ratio * 12, opacity: .34 + ratio * .32,
       p1: curve(s.right - box.left, s.top - box.top + s.height / 2, r.left - box.left, r.top - box.top + r.height / 2),
       p2: curve(r.right - box.left, r.top - box.top + r.height / 2, e.left - box.left, e.top - box.top + e.height / 2),
     })
