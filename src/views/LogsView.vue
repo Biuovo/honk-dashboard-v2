@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { Activity, CircleAlert, CircleCheck, CircleHelp, Eraser, Filter, Pause, Play, Radio, RefreshCw, ScrollText, Search, WifiOff } from 'lucide-vue-next'
+import { Activity, CircleAlert, CircleCheck, CircleHelp, Eraser, Filter, Info, Pause, Play, Radio, RefreshCw, ScrollText, Search, WifiOff } from 'lucide-vue-next'
 import { getToken } from '../api/client'
 import { useAppStore } from '../stores/app'
 import { formatClock } from '../utils/format'
@@ -17,6 +17,11 @@ const paused = ref(false)
 const follow = ref(true)
 const dropped = ref(0)
 const scroller = ref<HTMLElement | null>(null)
+const captureNote = ref('')
+const wireFrames = ref(0)
+const wireBytes = ref(0)
+let enabledCapture = false
+let previousCaptureMode = 'auto'
 let controller: AbortController | null = null
 let seq = 0
 const levels = ['trace', 'debug', 'info', 'warn', 'error']
@@ -35,6 +40,7 @@ function pushLog(item: any, eventId?: string) {
   void scrollBottom()
 }
 function consumeFrame(frame: string) {
+  wireFrames.value += 1
   let event = 'message'; const data: string[] = []; let id = ''
   for (const raw of frame.split(/\r?\n/)) {
     if (!raw || raw.startsWith(':')) continue
@@ -49,11 +55,34 @@ function consumeFrame(frame: string) {
   if (event === 'log' || event === 'message' || (payload && typeof payload === 'object' && payload.level)) pushLog(payload, id)
   if (event === 'stream.ready' || payload?.type === 'stream.ready') state.value = 'live'
 }
+async function ensureCapture() {
+  if (!store.can('runtime_settings')) return
+  try {
+    const token = getToken(); const headers: Record<string, string> = { Accept: 'application/json' }
+    if (token) headers.Authorization = `Bearer ${token}`
+    const response = await fetch('/api/v1/runtime/settings', { headers, credentials: 'omit' })
+    if (!response.ok) return
+    const settings = await response.json(); const logsState = settings?.recording?.logs || {}
+    if (logsState.allowed === false) { captureNote.value = 'Honk 配置禁止了日志捕获（record_logs=false）。'; return }
+    const mode = typeof settings?.record_logs === 'string' ? settings.record_logs : logsState.mode
+    if (logsState.active !== true && mode === 'auto') {
+      const patched = await fetch('/api/v1/runtime/settings', { method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' }, credentials: 'omit', body: JSON.stringify({ record_logs: 'on' }) })
+      if (patched.ok) { enabledCapture = true; previousCaptureMode = mode; captureNote.value = '已临时开启日志捕获，离开本页后恢复为自动。' }
+    }
+  } catch { /* capture fallback is best effort; SSE itself stays authoritative */ }
+}
+function restoreCapture() {
+  if (!enabledCapture) return
+  enabledCapture = false
+  const token = getToken()
+  try { void fetch('/api/v1/runtime/settings', { method: 'PATCH', headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, credentials: 'omit', keepalive: true, body: JSON.stringify({ record_logs: previousCaptureMode || 'auto' }) }) } catch { /* ignore */ }
+}
 async function connect() {
   if (!store.can('logs')) { state.value = 'off'; return }
   disconnect()
   const ctrl = new AbortController(); controller = ctrl
-  state.value = 'connecting'; error.value = ''
+  state.value = 'connecting'; error.value = ''; captureNote.value = ''
+  await ensureCapture()
   const params = new URLSearchParams()
   if (level.value !== 'trace') params.set('level', level.value)
   if (target.value.trim()) params.set('target', target.value.trim())
@@ -66,6 +95,7 @@ async function connect() {
     const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = ''
     while (true) {
       const { done, value } = await reader.read(); if (done) break
+      wireBytes.value += value.byteLength
       buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n')
       let boundary = buffer.indexOf('\n\n')
       while (boundary >= 0) { const frame = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2); consumeFrame(frame); boundary = buffer.indexOf('\n\n') }
@@ -83,7 +113,7 @@ function levelTone(value: string) { return value === 'error' ? 'bad' : value ===
 function fieldsText(fields: any) { if (fields === null || fields === undefined) return ''; if (typeof fields === 'string') return fields; if (typeof fields === 'object' && !Object.keys(fields).length) return ''; try { return JSON.stringify(fields) } catch { return String(fields) } }
 
 onMounted(() => { if (!target.value) target.value = ''; void connect() })
-onUnmounted(() => { disconnect() })
+onUnmounted(() => { disconnect(); restoreCapture() })
 watch(() => store.refreshTick, () => void connect())
 </script>
 
@@ -104,8 +134,9 @@ watch(() => store.refreshTick, () => void connect())
           <button class="btn btn-sm" type="button" :class="{ 'btn-primary': paused }" @click="togglePause"><component :is="paused ? Play : Pause" :size="13" />{{ paused ? '继续接收' : '暂停显示' }}</button>
           <button class="btn btn-sm btn-ghost" type="button" @click="clearLogs"><Eraser :size="13" />清空</button>
         </div>
-        <div class="log-stat-line"><span><b>{{ visibleLogs.length }}</b> / {{ logs.length }} 条</span><span class="log-count error"><CircleAlert :size="11" />ERROR {{ counts.error }}</span><span class="log-count warn"><CircleAlert :size="11" />WARN {{ counts.warn }}</span><span class="log-count info"><CircleCheck :size="11" />INFO {{ counts.info }}</span><span v-if="paused" class="log-paused"><Pause :size="11" />显示已暂停，后台暂存 {{ dropped }} 条未加入</span><label class="log-follow"><input v-model="follow" type="checkbox" />自动滚到底部</label></div>
+        <div class="log-stat-line"><span><b>{{ visibleLogs.length }}</b> / {{ logs.length }} 条</span><span class="log-count error"><CircleAlert :size="11" />ERROR {{ counts.error }}</span><span class="log-count warn"><CircleAlert :size="11" />WARN {{ counts.warn }}</span><span class="log-count info"><CircleCheck :size="11" />INFO {{ counts.info }}</span><span class="log-wire" title="SSE 连接实况：收到的事件帧数与字节数">SSE {{ state }} · {{ wireFrames }} 帧 · {{ wireBytes }} B</span><span v-if="paused" class="log-paused"><Pause :size="11" />显示已暂停，后台暂存 {{ dropped }} 条未加入</span><label class="log-follow"><input v-model="follow" type="checkbox" />自动滚到底部</label></div>
         <div v-if="error" class="banner error log-error"><WifiOff :size="14" />{{ error }}<button class="link" type="button" @click="reconnect">重试</button></div>
+        <div v-if="captureNote" class="banner log-capture-note"><Info :size="14" />{{ captureNote }}</div>
         <div ref="scroller" class="log-terminal" :class="{ paused }">
           <div class="log-terminal-bar"><span><i></i><i></i><i></i></span><code>honk://logs/native</code><small>{{ logs.length ? '最新 ' + formatClock(logs[logs.length - 1].ts) : '等待日志' }}</small></div>
           <div v-if="visibleLogs.length" class="log-lines">
@@ -113,7 +144,7 @@ watch(() => store.refreshTick, () => void connect())
               <span class="log-time">{{ formatClock(row.ts) }}</span><span class="log-level">{{ row.level.toUpperCase() }}</span><span class="log-target-text">{{ row.target }}</span><span class="log-message">{{ row.message }}<span v-if="fieldsText(row.fields)" class="log-fields">{{ fieldsText(row.fields) }}</span></span>
             </div>
           </div>
-          <div v-else class="log-wait"><component :is="state === 'connecting' ? RefreshCw : Radio" :size="23" :class="{ spin: state === 'connecting' }" /><strong>{{ search ? '没有符合关键词的日志' : state === 'connecting' ? '正在连接原生日志流…' : state === 'ended' ? '日志流已结束，点击“重新连接”继续接收' : state === 'error' ? '日志流连接失败' : '等待新的日志…' }}</strong><span>{{ search ? '调整搜索关键词。' : '有新的 Honk 日志事件时会实时出现在这里。' }}</span></div>
+          <div v-else class="log-wait"><component :is="state === 'connecting' ? RefreshCw : Radio" :size="23" :class="{ spin: state === 'connecting' }" /><strong>{{ search ? '没有符合关键词的日志' : state === 'connecting' ? '正在连接原生日志流…' : state === 'ended' ? '日志流已结束，点击“重新连接”继续接收' : state === 'error' ? '日志流连接失败' : logs.length ? '当前过滤条件没有匹配项' : '等待新的日志…' }}</strong><span>{{ search ? '调整搜索关键词。' : '有新的 Honk 日志事件时会实时出现在这里。' }}</span></div>
           <div class="log-cursor"><span></span> {{ state === 'live' ? 'stream open · waiting for events' : stateText }}</div>
         </div>
       </template>

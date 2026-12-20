@@ -1,0 +1,84 @@
+/* Light themes follow doona's actual light appearance: warm light canvas, light navigation rail, no dark navy hero.
+   All colors are derived from the active official palette tokens, so every palette gets its own light identity. */
+html[data-theme="light"] {
+  --hero-bg: linear-gradient(118deg, color-mix(in srgb, var(--chart-1) 13%, var(--surface)) 0%, var(--surface) 48%, color-mix(in srgb, var(--chart-2) 12%, var(--surface)) 100%);
+  --hero-line: var(--line);
+  --hero-text: var(--text);
+  --hero-muted: var(--muted);
+  --sidebar-bg: color-mix(in srgb, var(--bg) 78%, var(--surface));
+  --sidebar-bg-2: var(--surface);
+  --sidebar-line: var(--line);
+  --sidebar-text: var(--text-2);
+  --sidebar-strong: var(--text);
+  --sidebar-muted: var(--muted);
+  --sidebar-hover: color-mix(in srgb, var(--accent) 8%, transparent);
+  --sidebar-active-bg: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --sidebar-active-ink: var(--accent);
+  --sidebar-active-icon: var(--accent);
+}
+html[data-theme="light"] .side-rail { border-right-color: var(--line); box-shadow: 6px 0 24px -22px color-mix(in srgb, var(--text) 26%, transparent); }
+html[data-theme="light"] .rail-glow { background: radial-gradient(circle, color-mix(in srgb, var(--accent-2) 18%, transparent), transparent 68%); opacity: .7; }
+html[data-theme="light"] .rail-item.active { background: var(--sidebar-active-bg); box-shadow: none; }
+html[data-theme="light"] .rail-item.active::before { background: var(--accent); box-shadow: none; }
+html[data-theme="light"] .hero-orb { border-color: color-mix(in srgb, var(--accent) 11%, transparent); }
+html[data-theme="light"] .hero-orb.two { background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--accent-2) 14%, transparent), transparent 64%); }
+html[data-theme="light"] .hero-title-row h2 { color: var(--hero-text); }
+html[data-theme="light"] .hero-version { border-color: color-mix(in srgb, var(--accent) 24%, var(--line)); background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--accent); }
+html[data-theme="light"] .hero-chips span { border-color: var(--line); background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--text-2); }
+html[data-theme="light"] .hero-btn { border-color: var(--line); background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--text-2); }
+html[data-theme="light"] .hero-btn:hover { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); background: var(--surface); color: var(--text); }
+html[data-theme="light"] .hero-btn.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--accent) 58%, transparent); }
+html[data-theme="light"] .hero-btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); color: var(--accent-ink); }
+html[data-theme="light"] .hero-eyebrow { color: var(--accent); }
+html[data-theme="light"] .hero-mini { border-left-color: var(--line); }
+
+/* Palette-driven rail colors for both modes, replacing leftover hard-coded indigo/dark values. */
+.rail-brand strong { color: var(--sidebar-strong); }
+.rail-brand small { color: var(--sidebar-muted); }
+.side-rail { border-right-color: var(--sidebar-line); }
+.rail-glow { background: radial-gradient(circle, color-mix(in srgb, var(--accent-2) 22%, transparent), transparent 68%); }
+.rail-label { color: var(--sidebar-muted); font-size: 10px; }
+.rail-item.active { background: var(--sidebar-active-bg); color: var(--sidebar-active-ink); box-shadow: none; }
+.rail-item.active::before { background: var(--sidebar-active-icon); box-shadow: none; }
+.rail-item.active svg { color: var(--sidebar-active-icon); }
+.rail-live { background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 15%, transparent); }
+.rail-status { background: color-mix(in srgb, var(--surface) 55%, transparent); border-color: var(--sidebar-line); }
+.rail-status-top b { color: var(--sidebar-strong); }
+.rail-status-top span:last-child { color: var(--good); }
+.rail-status .dot.good { background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 14%, transparent); }
+.rail-status-info { color: var(--sidebar-muted); }
+.rail-logout { color: var(--sidebar-text); }
+.rail-logout:hover { background: var(--sidebar-hover); color: var(--sidebar-strong); }
+.top-status-pill { box-shadow: var(--shadow-xs); }
+
+/* Light hero figures: keep the pastel status band readable (no white text on light surfaces). */
+html[data-theme="light"] .hero-mini strong { color: var(--text); }
+html[data-theme="light"] .hero-mini span { color: var(--muted); }
+html[data-theme="light"] .hero-ping { background: var(--good); box-shadow: 0 0 0 4px color-mix(in srgb, var(--good) 15%, transparent); }
+
+/* Compact routing decks: same identity/icons, less vertical waste. */
+.group-deck { padding: 13px 16px 11px; border-radius: 15px; }
+.group-deck .group-glyph { width: 38px; height: 38px; border-radius: 12px; }
+.group-deck .group-title-line h2 { font-size: 16px; }
+.group-deck .group-current { margin-top: 2px; }
+.proxies-view .proxy-groups { gap: 11px; }
+.group-stage { grid-template-columns: 226px minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+.route-spotlight { padding: 9px 11px 9px; border-radius: 12px; }
+.route-main { margin-top: 6px; gap: 8px; }
+.route-flag { width: 40px; height: 30px; border-radius: 8px; }
+.route-copy strong { font-size: 15px; }
+.route-copy small { margin-top: 2px; font-size: 9.5px; }
+.route-bottom { padding-top: 7px; gap: 6px; }
+.route-lat { font-size: 20px; }
+.group-deck .member-row.member-deck { gap: 8px; }
+.group-deck .member-card { min-height: 49px; padding: 7px 9px; border-radius: 11px; gap: 8px; }
+.member-flag { width: 27px; height: 20px; border-radius: 5px; }
+.group-deck .group-foot-v2 { margin-top: 9px; padding-top: 8px; font-size: 10px; }
+.proxies-view .nodes-toolbar { margin-bottom: 10px; padding: 7px 10px; }
+.node-deck-card { padding: 13px 14px 0; border-radius: 14px; }
+.node-flag { width: 46px; height: 34px; border-radius: 9px; }
+.node-deck-top { gap: 9px; }
+.node-quality { margin-top: 10px; }
+.node-deck-card .node-tags { margin-top: 10px; }
+.node-groups { margin-top: 8px; }
+.node-deck-card .node-stats { padding: 9px 0 9px; }

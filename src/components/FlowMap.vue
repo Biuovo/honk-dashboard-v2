@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { ArrowRight, GitBranch } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { GitBranch } from 'lucide-vue-next'
 import { formatBytes, num } from '../utils/format'
 
 const props = defineProps<{ connections: any[]; names: Record<string, string>; exitColors?: Record<string, string> }>()
-const fallbackPalette = ['var(--chart-2)', 'var(--chart-3)', 'var(--chart-1)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)']
+const canvas = ref<HTMLElement | null>(null)
+const wireWidth = ref(0), wireHeight = ref(0)
+const wires = ref<{ id: number; color: string; width: number; opacity: number; p1: string; p2: string }[]>([])
+const routePalette = ['var(--chart-1)', 'var(--chart-3)', 'var(--chart-2)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)']
 
 function hostOf(addr: string) { const s = String(addr || ''); if (s.startsWith('[')) return s.slice(1, s.indexOf(']')) || s; const i = s.lastIndexOf(':'); return i > 0 ? s.slice(0, i) : s }
 function friendly(raw: string) { const r = String(raw || '').toLowerCase(); if (r === 'direct') return '直连'; if (r === 'block' || r === 'reject' || r === 'drop') return '拦截'; return props.names[raw] || raw || '未知' }
-function cleanSource(value: string) { return value.length > 18 ? value.slice(0, 17) + '…' : value }
 
 interface Flow { source: string; route: string; exit: string; weight: number; count: number }
 const flows = computed<Flow[]>(() => {
@@ -25,23 +27,53 @@ const flows = computed<Flow[]>(() => {
   }
   return [...map.values()].sort((a, b) => b.weight - a.weight || b.count - a.count)
 })
-const exits = computed(() => [...new Set(flows.value.map(f => f.exit))])
-function colorFor(exit: string) { const i = Math.max(0, exits.value.indexOf(exit)); return props.exitColors?.[exit] || fallbackPalette[(i + 1) % fallbackPalette.length] }
-const visibleFlows = computed(() => flows.value.slice(0, 6).map((flow, index) => ({ ...flow, id: index, color: colorFor(flow.exit), sourceLabel: cleanSource(flow.source) })))
-const hiddenCount = computed(() => Math.max(0, flows.value.length - visibleFlows.value.length))
+function column(field: 'source' | 'route' | 'exit') {
+  const totals = new Map<string, { weight: number; count: number }>()
+  for (const f of flows.value) { const prev = totals.get(f[field]) || { weight: 0, count: 0 }; prev.weight += f.weight; prev.count += f.count; totals.set(f[field], prev) }
+  return [...totals.entries()].sort((a, b) => b[1].weight - a[1].weight || b[1].count - a[1].count).map(([name, total]) => ({ name, ...total }))
+}
+const sources = computed(() => column('source')), routes = computed(() => column('route')), exits = computed(() => column('exit'))
+const routeColor = computed<Record<string, string>>(() => Object.fromEntries(routes.value.map((r, i) => [r.name, routePalette[i % routePalette.length]])))
+const maxWeight = computed(() => Math.max(1, ...flows.value.map(f => f.weight)))
+function curve(x1: number, y1: number, x2: number, y2: number) { const dx = Math.max(18, (x2 - x1) * .5); return `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + dx).toFixed(1)} ${y1.toFixed(1)}, ${(x2 - dx).toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}` }
+
+let observer: ResizeObserver | null = null
+let frame = 0
+function scheduleMeasure() { if (frame) cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { frame = 0; measure() }) }
+function measure() {
+  const root = canvas.value; if (!root) return
+  const box = root.getBoundingClientRect(); wireWidth.value = box.width; wireHeight.value = box.height
+  const points: Record<string, Map<string, DOMRect>> = { source: new Map(), route: new Map(), exit: new Map() }
+  root.querySelectorAll<HTMLElement>('.flow-node').forEach(el => { const col = el.dataset.col || ''; if (points[col]) points[col].set(el.dataset.name || '', el.getBoundingClientRect()) })
+  const next: typeof wires.value = []
+  flows.value.forEach((flow, index) => {
+    const s = points.source.get(flow.source), r = points.route.get(flow.route), e = points.exit.get(flow.exit)
+    if (!s || !r || !e) return
+    const ratio = flow.weight > 0 ? Math.sqrt(flow.weight / maxWeight.value) : .16
+    next.push({
+      id: index, color: routeColor.value[flow.route] || 'var(--chart-1)', width: 2 + ratio * 10, opacity: .2 + ratio * .28,
+      p1: curve(s.right - box.left, s.top - box.top + s.height / 2, r.left - box.left, r.top - box.top + r.height / 2),
+      p2: curve(r.right - box.left, r.top - box.top + r.height / 2, e.left - box.left, e.top - box.top + e.height / 2),
+    })
+  })
+  wires.value = next
+}
+onMounted(() => { void nextTick(() => { measure(); if (canvas.value && typeof ResizeObserver !== 'undefined') { observer = new ResizeObserver(scheduleMeasure); observer.observe(canvas.value) } }) })
+onUnmounted(() => { observer?.disconnect(); if (frame) cancelAnimationFrame(frame) })
+watch([flows, routeColor], () => void nextTick(scheduleMeasure), { deep: true })
 </script>
 
 <template>
-  <div v-if="visibleFlows.length" class="flow-map flow-rows">
-    <div v-for="flow in visibleFlows" :key="flow.id" class="flow-row" :title="`${flow.source} → ${flow.route} → ${flow.exit} · ${flow.count} 条会话${flow.weight > 0 ? ' · ' + formatBytes(flow.weight) : ''}`">
-      <div class="flow-step source"><small>来源</small><b>{{ flow.sourceLabel }}</b></div>
-      <div class="flow-connector" aria-hidden="true"><i :style="{ background: flow.color }"></i><ArrowRight :size="13" /></div>
-      <div class="flow-step route"><small>策略</small><b>{{ flow.route }}</b></div>
-      <div class="flow-connector" aria-hidden="true"><i :style="{ background: flow.color }"></i><ArrowRight :size="13" /></div>
-      <div class="flow-step exit" :style="{ '--flow-exit': flow.color }"><small>出口</small><b>{{ flow.exit }}</b></div>
-      <div class="flow-amount"><b>{{ flow.weight > 0 ? formatBytes(flow.weight) : '—' }}</b><small>{{ flow.count }} 条</small></div>
-    </div>
-    <div v-if="hiddenCount" class="flow-more">另有 {{ hiddenCount }} 条较小路径未展开</div>
+  <div v-if="flows.length" ref="canvas" class="flow-canvas flow-stream">
+    <svg class="flow-wire-layer" :viewBox="`0 0 ${Math.max(1, wireWidth)} ${Math.max(1, wireHeight)}`" preserveAspectRatio="none" aria-hidden="true">
+      <g class="flow-ribbons"><path v-for="wire in wires" :key="'r' + wire.id" :d="wire.p1" fill="none" :stroke="wire.color" :stroke-width="wire.width" :stroke-opacity="wire.opacity" stroke-linecap="round" /><path v-for="wire in wires" :key="'r2' + wire.id" :d="wire.p2" fill="none" :stroke="wire.color" :stroke-width="wire.width" :stroke-opacity="wire.opacity" stroke-linecap="round" /></g>
+      <g class="flow-pulses"><template v-for="wire in wires" :key="'p' + wire.id"><path :d="wire.p1" fill="none" :stroke="wire.color" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 10" stroke-opacity=".72" /><path :d="wire.p2" fill="none" :stroke="wire.color" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 10" stroke-opacity=".72" /></template></g>
+    </svg>
+    <div class="flow-column source-column"><div v-for="n in sources" :key="n.name" class="flow-node" data-col="source" :data-name="n.name" :title="`${n.name} · ${n.count} 条会话${n.weight > 0 ? ' · ' + formatBytes(n.weight) : ''}`"><small>来源</small><b>{{ n.name }}</b></div></div>
+    <div class="flow-column-gap" aria-hidden="true"></div>
+    <div class="flow-column route-column"><div v-for="n in routes" :key="n.name" class="flow-node route-node" data-col="route" :data-name="n.name" :style="{ '--node-accent': routeColor[n.name] }" :title="`${n.name} · ${n.count} 条会话${n.weight > 0 ? ' · ' + formatBytes(n.weight) : ''}`"><small>策略</small><b>{{ n.name }}</b></div></div>
+    <div class="flow-column-gap" aria-hidden="true"></div>
+    <div class="flow-column exit-column"><div v-for="n in exits" :key="n.name" class="flow-node exit-node" data-col="exit" :data-name="n.name" :title="`${n.name} · ${n.count} 条会话${n.weight > 0 ? ' · ' + formatBytes(n.weight) : ''}`"><small>出口</small><b>{{ n.name }}</b></div></div>
   </div>
   <div v-else class="empty flow-empty"><GitBranch :size="26" /><strong>暂无活跃会话</strong></div>
 </template>
