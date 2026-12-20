@@ -4,7 +4,7 @@
 
 界面采用 Honk 的 doona 默认 Rosé Pine 色系启发的新配色：浅色 Dawn 暖纸底、深色 Moon 深梅底，松青、鸢尾紫、金、玫瑰与泡沫蓝用于数据区分；支持跟随系统、浅色、深色三档。主要功能：
 
-- 总览：实时速率与内存；统一的「流量去向」工作台（累计出站账本、每出口近 5 秒新增、活跃会话路径，出口颜色一致）；出口链路分析（协议、健康、延迟、错误率、流量贡献）；AI 服务分流预检（只读路由模拟，不冒充解锁检测）；此刻分流态势（活跃会话命中规则）
+- 总览：实时速率与内存；统一的「流量去向」工作台（运行累计构成、已归属出口每 5 秒新增、未归属差额、活跃会话路径）；「常用服务分流与出口延迟」矩阵覆盖 ChatGPT、Claude、Gemini、Google、GitHub、YouTube、Netflix、TikTok、哔哩哔哩、Spotify、Telegram、Discord、X、微信、Steam，按分类筛选，显示路由策略、当前出口、该出口节点最近实测延迟与 LIVE 活跃标记
 - 代理与节点：策略组改为路由甲板（当前出口聚光卡 + 带地区旗帜/协议图标/延迟的候选路径卡），自动策略组、固定/恢复、原生一键测速；节点卡片显示真实地区旗帜、协议图标、链路质量条、来源标签、所属策略组与真实延迟观测
 - 连接：搜索、协议筛选、排序、详情展开、断开
 - 规则：当前路由规则、DNS 规则、离线路由模拟
@@ -12,7 +12,9 @@
 - 日志：原生 SSE 结构化日志流、等级/模块筛选
 - 设置：明暗主题、Native API 能力、可选 Clash 兼容探测、运行时记录器、订阅 Provider、Geo 数据、dae 配置编辑
 
-总览底部可手动触发「出口 IP 体检」：调用 ip.net.coffee 的免费公开 API，显示当前浏览器出口 IP 的纯净度、类型、黑名单、扣分因素，以及 ChatGPT、Claude、Grok、TikTok、Meta 的 IP 风控信号。只在点击时请求，不需要 Key，不发送 Honk 凭据；它检测的是第三方看到的浏览器出口 IP，不是逐个 Honk 节点，也不是实际账号解锁测试。WebRTC / DNS 泄漏、浏览器指纹等完整检测链接属于 ip.net.coffee 的付费额度能力，面板提供原站入口但不嵌入。
+总览底部的「出口 IP 体检」是默认收起的次要手动工具：调用 ip.net.coffee 的免费公开 API，显示当前浏览器出口 IP 的纯净度、类型、黑名单、扣分因素，以及 ChatGPT、Claude、Grok、TikTok、Meta 的 IP 风控信号。只在点击时请求，不需要 Key，不发送 Honk 凭据；它检测的是第三方看到的浏览器出口 IP，不是逐个 Honk 节点，也不是实际账号解锁测试。WebRTC / DNS 泄漏、浏览器指纹等完整检测链接属于 ip.net.coffee 的付费额度能力，面板提供原站入口但不嵌入。
+
+「常用服务分流与出口延迟」的路由策略/当前出口来自 Honk 离线 `routing/trace`；延迟取当前所选出口节点最近一次真实探测 RTT，**不是软件服务器端到端延迟**。Honk Native API 不提供逐应用 RTT；面板不会把节点延迟伪装成应用延迟或解锁结果。
 
 所有模块按 `GET /api/v1/capabilities` 决定是否显示，缺失能力不会伪造数据。
 
@@ -53,4 +55,4 @@ pnpm build    # 产物在 dist/
 
 MIT License。
 
-节点地区旗帜来自 [flag-icons](https://github.com/lipis/flag-icons)（MIT），按节点名称/服务器识别常见地区；未识别时显示节点字母徽标。配色参考 doona 的 Rosé Pine Dawn/Moon，不包含 doona 源代码。
+节点地区旗帜来自 [flag-icons](https://github.com/lipis/flag-icons)（MIT），常见服务图标来自 [Simple Icons](https://github.com/simple-icons/simple-icons)（CC0），全部本地打包；ChatGPT 使用自绘「AI」字标。配色参考 doona 的 Rosé Pine Dawn/Moon，不包含 doona 源代码。

@@ -131,12 +131,16 @@ try {
   await until('per-outbound five-second deltas visible', async () => (await text('.traffic-workbench')).includes('近 5 秒新增') && (await evaluate(`document.querySelectorAll('.outbound-trow.changed').length`)) > 0, 9000);
   if (process.env.EXPECT_UNASSIGNED === '1') assert((await text('.outbound-foot')).includes('本轮已刷新') && (await text('.outbound-foot')).includes('新增量无法归因'), 'unattributed runtime bytes stay explicit and are never assigned to an exit delta');
   else assert((await text('.outbound-foot')).includes('本轮已刷新') && (await text('.outbound-foot')).includes('只累计 Honk 出站账本'), 'cumulative ledger highlights final outbounds that gained bytes in the last five seconds');
-  await until('exit link analysis joined with health and ledger', async () => (await text('.exit-analysis-panel')).includes('出口链路分析') && (await evaluate(`document.querySelectorAll('.exit-row').length`)) >= 4, 10000);
-  assert((await text('.exit-analysis-panel')).includes('HK 01') && (await text('.exit-analysis-panel')).includes('链路健康') && (await text('.exit-analysis-panel')).includes('HK 01'), 'exit analysis combines real latency/health with cumulative traffic share');
-  await until('AI routing precheck finished for all services', async () => (await evaluate(`document.querySelectorAll('.ai-item .outbound-badge').length`)) === 4, 12000);
-  assert((await text('.ai-panel')).includes('这不是“AI 解锁检测”') && (await text('.ai-panel')).includes('ChatGPT') && (await text('.ai-panel')).includes('Claude'), 'AI panel honestly labels offline routing decisions rather than claiming unlock status');
-  await until('live split decisions populated', async () => (await evaluate(`document.querySelectorAll('.split-row').length`)) === 2 && (await text('.split-panel')).includes('dport(443)'), 10000);
-  assert((await text('.split-panel')).includes('直连') && (await text('.split-panel')).includes('Proxy'), 'split situation shows live outbound groups with matched rule expressions');
+  assert(await evaluate(`!document.querySelector('.exit-analysis-panel') && !document.querySelector('.ai-panel') && !document.querySelector('.split-panel')`), 'duplicated exit analysis and AI-only precheck are removed from the overview');
+  await until('common service routing matrix finished', async () => (await evaluate(`document.querySelectorAll('.service-card.state-ok').length`)) === 15, 15000);
+  assert((await text('.service-card')).includes('ChatGPT') && (await text('.service-card')).includes('Proxy') && (await text('.service-card')).includes('HK 01') && (await text('.service-card')).includes('38 ms'), 'common services resolve offline routing policy to current exit and its real measured latency');
+  assert((await evaluate(`document.querySelectorAll('.service-cats button').length`)) === 6 && (await text('.service-card.active')).includes('Google'), 'service matrix covers categories and marks services with real active connections');
+  await evaluate(`Array.from(document.querySelectorAll('.service-cats button')).find(b => b.textContent.trim().startsWith('AI')).click()`);
+  await until('AI category filter narrows matrix', async () => (await evaluate(`document.querySelectorAll('.service-card').length`)) === 3, 3000);
+  assert((await text('.service-grid')).includes('ChatGPT') && (await text('.service-grid')).includes('Claude') && (await text('.service-grid')).includes('Gemini'), 'common services can be filtered by category');
+  await evaluate(`Array.from(document.querySelectorAll('.service-cats button')).find(b => b.textContent.trim().startsWith('全部')).click()`);
+  await until('all common services restored', async () => (await evaluate(`document.querySelectorAll('.service-card').length`)) === 15, 3000);
+  assert((await text('.service-disclaimer')).includes('不是该软件服务器的延迟') && (await text('.service-disclaimer')).includes('不会发起真实连接'), 'service matrix honestly distinguishes exit-node RTT from application latency and routing simulation from live requests');
   if (process.env.EXPECT_UNASSIGNED === '1') {
     assert((await text('.ledger-reconcile')).includes('累计构成') && (await text('.ledger-reconcile')).includes('未归属'), 'runtime cumulative stays authoritative and unattributed bytes are shown as an explicit bucket');
     assert((await evaluate(`Array.from(document.querySelectorAll('.outbound-trow .out-name')).some(el => el.textContent.includes('未归属'))`)) && (await text('.traffic-workbench')).includes('无法归因'), 'unattributed bucket is visible in donut legend and ledger without being guessed as a node');

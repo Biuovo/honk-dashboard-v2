@@ -28,10 +28,29 @@ const outboundEntries = ref<{ key: string; name: string; value: number; active: 
 const outboundRecent = ref<Record<string, number>>({})
 const outboundSince = ref<string | null>(null)
 const outboundLastAt = ref(0)
-const aiChecks = ref<{ service: string; domain: string; state: 'loading' | 'ok' | 'error'; outbound?: string; fallback?: boolean; error?: string }[]>([
-  { service: 'ChatGPT', domain: 'chatgpt.com', state: 'loading' }, { service: 'Claude', domain: 'claude.ai', state: 'loading' },
-  { service: 'Gemini', domain: 'gemini.google.com', state: 'loading' }, { service: 'OpenRouter', domain: 'openrouter.ai', state: 'loading' },
-])
+const serviceDefs = [
+  { key: 'chatgpt', name: 'ChatGPT', domain: 'chatgpt.com', domains: ['chatgpt.com', 'openai.com'], category: 'AI', icon: '', tone: 'pine' },
+  { key: 'claude', name: 'Claude', domain: 'claude.ai', domains: ['claude.ai', 'anthropic.com'], category: 'AI', icon: 'anthropic', tone: 'gold' },
+  { key: 'gemini', name: 'Gemini', domain: 'gemini.google.com', domains: ['gemini.google.com', 'generativelanguage.googleapis.com'], category: 'AI', icon: 'googlegemini', tone: 'iris' },
+  { key: 'github', name: 'GitHub', domain: 'github.com', domains: ['github.com', 'githubusercontent.com'], category: '工具', icon: 'github', tone: 'neutral' },
+  { key: 'google', name: 'Google', domain: 'google.com', domains: ['google.com'], category: '工具', icon: 'google', tone: 'iris' },
+  { key: 'youtube', name: 'YouTube', domain: 'youtube.com', domains: ['youtube.com', 'googlevideo.com'], category: '影音', icon: 'youtube', tone: 'rose' },
+  { key: 'netflix', name: 'Netflix', domain: 'netflix.com', domains: ['netflix.com', 'nflxvideo.net'], category: '影音', icon: 'netflix', tone: 'rose' },
+  { key: 'tiktok', name: 'TikTok', domain: 'tiktok.com', domains: ['tiktok.com', 'tiktokcdn.com'], category: '影音', icon: 'tiktok', tone: 'foam' },
+  { key: 'bilibili', name: '哔哩哔哩', domain: 'bilibili.com', domains: ['bilibili.com', 'bilivideo.com'], category: '影音', icon: 'bilibili', tone: 'foam' },
+  { key: 'spotify', name: 'Spotify', domain: 'spotify.com', domains: ['spotify.com', 'scdn.co'], category: '影音', icon: 'spotify', tone: 'good' },
+  { key: 'telegram', name: 'Telegram', domain: 'telegram.org', domains: ['telegram.org', 't.me', 'telegram.me'], category: '社交', icon: 'telegram', tone: 'foam' },
+  { key: 'discord', name: 'Discord', domain: 'discord.com', domains: ['discord.com', 'discord.gg'], category: '社交', icon: 'discord', tone: 'iris' },
+  { key: 'x', name: 'X', domain: 'x.com', domains: ['x.com', 'twitter.com'], category: '社交', icon: 'x', tone: 'neutral' },
+  { key: 'wechat', name: '微信', domain: 'weixin.qq.com', domains: ['weixin.qq.com', 'wechat.com', 'qq.com'], category: '社交', icon: 'wechat', tone: 'good' },
+  { key: 'steam', name: 'Steam', domain: 'store.steampowered.com', domains: ['steampowered.com', 'steamcommunity.com', 'steamcontent.com'], category: '游戏', icon: 'steam', tone: 'pine' },
+]
+type ServiceCheck = typeof serviceDefs[number] & { state: 'loading' | 'ok' | 'error'; outbound?: string; fallback?: boolean; exitName?: string; exitProtocol?: string; latency?: number | null; exitColor?: string; error?: string }
+const services = ref<ServiceCheck[]>(serviceDefs.map(def => ({ ...def, state: 'loading' })))
+const serviceFilter = ref('all')
+const serviceBusy = ref(false)
+const serviceCategories = computed(() => ['all', ...new Set(serviceDefs.map(def => def.category))])
+const filteredServices = computed(() => serviceFilter.value === 'all' ? services.value : services.value.filter(item => item.category === serviceFilter.value))
 const ipReport = ref<any>(null)
 const ipLoading = ref(false)
 const ipError = ref('')
@@ -140,7 +159,7 @@ async function loadFlows() {
     entityNames.value = names
   } catch { /* flow map is optional */ }
 }
-async function loadAll() { loading.value = true; errors.value = []; await Promise.allSettled([loadRuntime(), loadHistory(), loadMemory(), loadMemoryHistory(), loadOutbounds(), loadNodes()]); await loadFlows(); loading.value = false; void runAiChecks() }
+async function loadAll() { loading.value = true; errors.value = []; await Promise.allSettled([loadRuntime(), loadHistory(), loadMemory(), loadMemoryHistory(), loadOutbounds(), loadNodes()]); await loadFlows(); loading.value = false; void runServiceChecks() }
 
 const lifecycle = computed(() => {
   const state = runtime.value?.lifecycle?.state
@@ -229,17 +248,49 @@ const splitActive = computed(() => {
   return [...map.values()].sort((a, b) => b.count - a.count || b.bytes - a.bytes)
 })
 function splitColor(name: string) { const i = splitActive.value.findIndex(r => r.name === name); return flowExitColors.value[name] || colors[i % colors.length] || colors[0] }
-async function runAiChecks() {
-  if (!store.can('routing_trace')) { aiChecks.value = aiChecks.value.map(c => ({ ...c, state: 'error', error: '当前 Honk 未声明 routing_trace' })); return }
-  await Promise.all(aiChecks.value.map(async (check, index) => {
-    try {
-      const data: any = await api('/api/v1/routing/trace', { method: 'POST', body: { input: { network: 'tcp', dst_port: 443, domain: check.domain }, resolve: 'none' } })
-      const ev = data?.evaluations?.[0]; const decision = ev?.decision
-      const outbound = typeof decision === 'object' ? (decision.outbound || decision.action) : (ev?.outbound || decision)
-      aiChecks.value[index] = { ...check, state: 'ok', outbound: outbound || '未决', fallback: Boolean(decision?.fallback ?? ev?.fallback) }
-    } catch (e) { aiChecks.value[index] = { ...check, state: 'error', error: errorText(e) } }
-  }))
-  aiChecks.value = [...aiChecks.value]
+function serviceLive(def: { domains: string[] }) {
+  return connections.value.some(c => { const domain = String(c.domain || '').toLowerCase(); return def.domains.some(d => domain === d || domain.endsWith('.' + d)) })
+}
+function serviceLatencyTone(latency: number | null | undefined) { if (latency === null || latency === undefined) return 'idle'; return latency <= 100 ? 'great' : latency <= 200 ? 'good' : latency <= 400 ? 'slow' : 'bad' }
+function resolveServiceExit(outbound: string, routingGroups: any[], depth = 0): { name: string; protocol: string; latency: number | null; color: string } {
+  const raw = String(outbound || '').trim(); const lower = raw.toLowerCase()
+  if (lower === 'direct' || lower === 'allow') return { name: '直连', protocol: 'DIRECT', latency: null, color: 'var(--chart-3)' }
+  if (['block', 'reject', 'drop'].includes(lower)) return { name: '阻断', protocol: 'BLOCK', latency: null, color: 'var(--bad)' }
+  const group = routingGroups.find(g => g.name === raw || g.id === raw)
+  if (group && depth < 4) {
+    const tcp = group.runtime?.selection?.tcp; const memberId = tcp?.member_id || null
+    const member = (group.members || []).find((m: any) => m.id === memberId)
+    if (member?.kind === 'group') return resolveServiceExit(member.id, routingGroups, depth + 1)
+    const node = member ? (nodes.value.find(n => n.id === member.id) || nodes.value.find(n => n.name === member.name)) : null
+    if (member) {
+      const health = healthNodes.value.find(h => h.name === (node?.name || member.name))
+      const latency = typeof health?.latency === 'number' ? health.latency : null
+      return { name: member.name || raw, protocol: String(node?.protocol || 'GROUP').toUpperCase(), latency, color: flowExitColors.value[member.name] || 'var(--chart-1)' }
+    }
+    return { name: raw, protocol: 'GROUP', latency: null, color: 'var(--chart-1)' }
+  }
+  const node = nodes.value.find(n => n.name === raw || n.id === raw)
+  if (node) { const health = healthNodes.value.find(h => h.name === node.name); return { name: node.name || raw, protocol: String(node.protocol || 'NODE').toUpperCase(), latency: typeof health?.latency === 'number' ? health.latency : null, color: flowExitColors.value[node.name] || 'var(--chart-4)' } }
+  return { name: raw || '未决', protocol: 'POLICY', latency: null, color: 'var(--chart-2)' }
+}
+async function runServiceChecks() {
+  if (!store.can('routing_trace')) { services.value = services.value.map(s => ({ ...s, state: 'error', error: '当前 Honk 未声明 routing_trace' })); return }
+  serviceBusy.value = true
+  try {
+    const rawGroups: any = await apiGet<any>('/api/v1/groups').catch(() => [])
+    const list = Array.isArray(rawGroups) ? rawGroups : (rawGroups?.groups || [])
+    const routingGroups = await Promise.all(list.map(async (g: any) => Array.isArray(g.members) ? g : apiGet<any>(`/api/v1/groups/${encodeURIComponent(g.id)}`).catch(() => ({ ...g, members: [] }))))
+    const results = await Promise.all(services.value.map(async item => {
+      try {
+        const data: any = await api('/api/v1/routing/trace', { method: 'POST', body: { input: { network: 'tcp', dst_port: 443, domain: item.domain }, resolve: 'none' } })
+        const ev = data?.evaluations?.[0]; const decision = ev?.decision
+        const outbound = typeof decision === 'object' ? (decision.outbound || decision.action) : (ev?.outbound || decision)
+        const exit = resolveServiceExit(outbound || '未决', routingGroups)
+        return { ...item, state: 'ok' as const, outbound: outbound || '未决', fallback: Boolean(decision?.fallback ?? ev?.fallback), exitName: exit.name, exitProtocol: exit.protocol, latency: exit.latency, exitColor: exit.color }
+      } catch (e) { return { ...item, state: 'error' as const, error: errorText(e) } }
+    }))
+    services.value = results
+  } finally { serviceBusy.value = false }
 }
 async function runIpCheck() {
   if (ipLoading.value) return
@@ -401,53 +452,37 @@ watch(() => store.refreshTick, () => void loadAll())
           <div v-if="outboundLive" class="outbound-foot"><span class="dot good"></span>{{ ledgerChangeNote }}</div>
         </div>
       </article>
-      <div class="overview-bottom-grid">
-        <article class="panel panel-pad exit-analysis-panel">
-          <div class="panel-head"><div><span class="kicker">EXIT LINK ANALYSIS</span><h2>出口链路分析</h2><p class="sub">延迟、健康、错误率与流量贡献放在一起看；直连单独列出，不用节点延迟冒充。</p></div><span class="tag accent">账本 × 观测</span></div>
-          <div v-if="exitAnalysis.length" class="exit-table">
-            <div class="exit-thead"><span>最终出口</span><span>链路状态</span><span>延迟</span><span>错误率</span><span>活跃</span><span>流量贡献</span></div>
-            <div v-for="item in exitAnalysis" :key="item.key" class="exit-row">
-              <span class="exit-name"><i :style="{ background: item.color }"></i><span><b>{{ item.name }}</b><small>{{ item.protocol.toUpperCase() }}<template v-if="item.totalConnections"> · {{ item.totalConnections }} 次连接</template></small></span></span>
-              <span class="exit-state" :class="item.state"><i></i>{{ item.stateLabel }}</span>
-              <b class="exit-lat" :class="item.state">{{ item.latency !== null ? formatMs(item.latency) : item.state === 'native' ? '—' : item.state === 'down' ? '超时' : '未测' }}</b>
-              <small class="exit-error" :class="{ warn: (item.errorRate || 0) > 0 }">{{ item.errorRate === null ? '—' : item.errorRate.toFixed(1) + '%' }}<em v-if="item.errors"> · {{ item.errors }} 次</em></small>
-              <small class="exit-active">{{ item.active || '—' }}</small>
-              <div class="exit-share"><div class="exit-bar"><i :style="{ width: Math.max(0, Math.min(100, item.share)) + '%', background: item.color }"></i></div><b>{{ item.share.toFixed(1) }}%</b></div>
+      <article class="panel panel-pad service-matrix-panel">
+        <div class="panel-head service-head">
+          <div><span class="kicker">COMMON SERVICES · ROUTE + EXIT LATENCY</span><h2>常用服务分流与出口延迟</h2><p class="sub">对常用软件域名做 Honk 路由模拟，再关联当前所选出口节点的最近真实测速延迟；当前有活跃连接的服务会点亮 LIVE。</p></div>
+          <div class="service-head-actions"><span class="tag accent"><i class="dot good"></i>{{ services.filter(s => s.state === 'ok').length }}/{{ services.length }} 已预检</span><button class="btn btn-sm" type="button" :disabled="serviceBusy" @click="runServiceChecks"><LoaderCircle v-if="serviceBusy" :size="13" class="spin" /><RefreshCw v-else :size="13" />{{ serviceBusy ? '预检中…' : '刷新预检' }}</button></div>
+        </div>
+        <div class="service-toolbar">
+          <div class="service-cats"><button v-for="category in serviceCategories" :key="category" type="button" :class="{ active: serviceFilter === category }" @click="serviceFilter = category">{{ category === 'all' ? '全部' : category }}<small v-if="category !== 'all'">{{ services.filter(s => s.category === category).length }}</small></button></div>
+          <span class="service-live-count"><i :class="{ on: connections.length > 0 }"></i>{{ services.filter(s => serviceLive(s)).length }} 个常用服务此刻有活跃连接</span>
+        </div>
+        <div v-if="filteredServices.length" class="service-grid">
+          <article v-for="item in filteredServices" :key="item.key" class="service-card" :class="['tone-' + item.tone, 'state-' + item.state, { active: serviceLive(item) }]">
+            <div class="service-top">
+              <span class="service-icon" :class="{ mask: !!item.icon }" :style="item.icon ? { '--service-icon': `url(./icons/services/${item.icon}.svg)` } : {}">{{ !item.icon ? (item.key === 'chatgpt' ? 'AI' : item.name.slice(0, 1)) : '' }}</span>
+              <span class="service-name"><b>{{ item.name }}</b><small>{{ item.domain }}</small></span>
+              <span v-if="serviceLive(item)" class="live-badge"><i></i>LIVE</span>
             </div>
-          </div>
-          <div v-else class="empty compact"><Network :size="24" /><strong>还没有可分析的出口</strong><span>产生流量并完成节点观测后，这里会关联健康状态与账本。</span></div>
-          <p class="analysis-foot"><Info :size="12" /> 健康与延迟取节点最近一次真实观测；错误率 = 该出口累计 errors / total_connections；流量贡献来自同一账本。分组行不参与计算。</p>
-        </article>
-
-        <article class="panel panel-pad ai-panel">
-          <div class="panel-head"><div><span class="kicker">AI ROUTING PRECHECK</span><h2>AI 服务分流预检</h2><p class="sub">Honk 会把连接交给哪个出口？</p></div><span class="tag">只读模拟</span></div>
-          <div class="ai-list">
-            <div v-for="check in aiChecks" :key="check.domain" class="ai-item" :class="check.state">
-              <span class="ai-mark">{{ check.service.slice(0, 2) }}</span>
-              <span class="ai-name"><b>{{ check.service }}</b><small>{{ check.domain }}:443</small></span>
-              <span v-if="check.state === 'loading'" class="ai-result loading"><LoaderCircle :size="12" class="spin" /> 预检中</span>
-              <span v-else-if="check.state === 'ok'" class="ai-result"><span class="outbound-badge" :class="['block', 'reject', 'drop'].includes(String(check.outbound).toLowerCase()) ? 'bad' : ['direct', 'allow'].includes(String(check.outbound).toLowerCase()) ? 'good' : 'accent'"><i></i>{{ check.outbound }}</span><small v-if="check.fallback">兜底</small></span>
-              <span v-else class="ai-result error" :title="check.error">不可预检</span>
-            </div>
-          </div>
-          <p class="ai-disclaimer"><ShieldCheck :size="13" /><span><b>这不是“AI 解锁检测”。</b> 它只调用 Honk 的离线 <code>routing/trace</code>，显示真实分流决定；不会探测出口 IP、地区限制、流媒体或账号可用性。</span></p>
-        </article>
-
-        <article class="panel panel-pad split-panel">
-          <div class="panel-head"><div><span class="kicker">LIVE ROUTING DECISIONS</span><h2>此刻分流态势</h2><p class="sub">{{ connections.length }} 条活跃会话的即时快照</p></div><span class="tag accent">实时</span></div>
-          <template v-if="splitActive.length">
-            <div class="split-meter" role="img" aria-label="活跃会话按策略路由分布"><i v-for="row in splitActive" :key="row.name" :style="{ width: (row.count / Math.max(1, connections.length) * 100) + '%', background: splitColor(row.name) }" :title="`${row.name} · ${row.count} 条`"></i></div>
-            <div class="split-list">
-              <div v-for="row in splitActive" :key="row.name" class="split-row">
-                <div class="split-row-head"><span class="split-name"><i :style="{ background: splitColor(row.name) }"></i><b>{{ row.name }}</b><small>{{ row.count }} 条</small></span><span class="split-bytes">{{ row.bytes > 0 ? formatBytes(row.bytes) : '字节未知' }}</span></div>
-                <div class="split-rules"><code v-for="rule in row.rules" :key="rule">{{ rule }}</code></div>
+            <template v-if="item.state === 'ok'">
+              <div class="service-route">
+                <div class="service-policy"><small>路由策略</small><span class="outbound-badge" :class="['block','reject','drop'].includes(String(item.outbound).toLowerCase()) ? 'bad' : ['direct','allow'].includes(String(item.outbound).toLowerCase()) ? 'good' : 'accent'"><i></i>{{ item.outbound }}</span><em v-if="item.fallback">兜底</em></div>
+                <div class="service-exit"><ArrowRight :size="12" /><span><small>当前出口</small><b>{{ item.exitName }}</b></span></div>
+                <div class="service-lat" :class="serviceLatencyTone(item.latency)"><strong v-if="['direct','allow'].includes(String(item.outbound).toLowerCase())">直连</strong><strong v-else-if="['block','reject','drop'].includes(String(item.outbound).toLowerCase())">已阻断</strong><strong v-else>{{ item.latency !== null && item.latency !== undefined ? formatMs(item.latency) : '未测' }}</strong><small>{{ ['direct','allow'].includes(String(item.outbound).toLowerCase()) ? '无节点延迟' : ['block','reject','drop'].includes(String(item.outbound).toLowerCase()) ? '不会出站' : item.latency !== null && item.latency !== undefined ? '出口最近实测' : '出口暂无样本' }}</small></div>
               </div>
-            </div>
-          </template>
-          <div v-else class="empty compact"><Waypoints :size="24" /><strong>此刻没有活跃会话</strong><span>新连接建立后，会显示命中的规则和目标出口。</span></div>
-          <p class="analysis-foot"><Info :size="12" /> 来自活跃会话的 outbound 与 rule_expression；会话关闭即消失，不是累计规则命中排行。</p>
-        </article>
-      </div>
+              <div class="service-foot"><span><i class="service-proto"></i>{{ item.exitProtocol }} · {{ item.domain }}:443</span></div>
+            </template>
+            <div v-else-if="item.state === 'loading'" class="service-pending"><LoaderCircle :size="14" class="spin" />正在执行 Honk 路由模拟…</div>
+            <div v-else class="service-error" :title="item.error"><CircleDot :size="13" />无法预检：{{ item.error }}</div>
+          </article>
+        </div>
+        <div v-else class="empty compact"><Search :size="24" /><strong>这个分类没有常用服务</strong></div>
+        <p class="service-disclaimer"><Info :size="12" /><span><b>口径：</b>“路由策略 / 当前出口”来自 Honk 离线 <code>routing/trace</code>，固定当前 generation 配置，不会发起真实连接；“延迟”是该出口节点最近一次真实探测的 RTT，<b>不是该软件服务器的延迟</b>，也不代表账号或地区解锁。LIVE 仅表示本机 Honk 当前有匹配域名的活跃连接。直连与阻断没有节点延迟。</span></p>
+      </article>
       <article class="panel panel-pad iphealth-panel">
         <div class="iphealth-head">
           <div><span class="kicker">EGRESS IP HEALTH · MANUAL CHECK</span><h2>出口 IP 体检 <small>数据来自 ipnet.coffee</small></h2><p class="sub">手动检测 ipnet.coffee 看到的当前浏览器出口 IP：纯净度、网络类型、黑名单与常用平台的风控信号。</p></div>
