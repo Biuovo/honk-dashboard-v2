@@ -206,18 +206,12 @@ const unattributedBytes = computed(() => {
 /** Runtime cumulative is authoritative. Bytes the per-outbound ledger cannot attribute become an explicit bucket, never a guessed node. */
 const outboundTotal = computed(() => knownLedgerTotal.value + unattributedBytes.value)
 const outboundLedger = computed(() => {
-  const rows: { key: string; name: string; kind: string; value: number; active: number; errors: number; totalConnections: number; color: string }[] = outboundEntries.value.map((entry, index) => ({ ...entry, color: colors[index] || colors[5] }))
+  const rows: { key: string; name: string; kind: string; value: number; active: number; errors: number; totalConnections: number; color: string }[] = outboundEntries.value.map((entry, index) => ({ ...entry, color: colors[index % colors.length] }))
   if (unattributedBytes.value > 0) rows.push({ key: '__unattributed', name: '未归属', kind: 'unattributed', value: unattributedBytes.value, active: 0, errors: 0, totalConnections: 0, color: 'var(--chart-6)' })
   return rows.sort((a, b) => b.value - a.value)
 })
 const outboundDisplay = computed(() => {
-  const source = outboundLedger.value
-  const entries = source.slice(0, 5).map(e => ({ ...e, recent: (e.key === '__unattributed' ? undefined : outboundLive.value ? (outboundRecent.value[e.key] || 0) : null) as number | null | undefined }))
-  if (source.length > 5) {
-    const rest = source.slice(5)
-    entries.push({ key: '__others', name: `其他 ${rest.length} 个`, kind: 'mixed', value: rest.reduce((s, e) => s + e.value, 0), active: rest.reduce((s, e) => s + e.active, 0), errors: rest.reduce((s, e) => s + e.errors, 0), totalConnections: rest.reduce((s, e) => s + e.totalConnections, 0), color: colors[5], recent: (outboundLive.value ? rest.filter(e => e.key !== '__unattributed').reduce((s, e) => s + (outboundRecent.value[e.key] || 0), 0) : null) as number | null | undefined })
-  }
-  return entries
+  return outboundLedger.value.map(e => ({ ...e, recent: (e.key === '__unattributed' ? undefined : outboundLive.value ? (outboundRecent.value[e.key] || 0) : null) as number | null | undefined }))
 })
 const outboundLabel = computed(() => '累计流量')
 const outboundSubtitle = computed(() => outboundSince.value ? `运行累计起点 ${formatDate(outboundSince.value)} · 已归属出口每 5 秒对比增量` : '以 Honk 运行累计为准 · 已归属出口每 5 秒对比增量')
@@ -239,7 +233,7 @@ const ledgerReconcileText = computed(() => {
   return ''
 })
 const ledgerChangeNote = computed(() => unattributedBytes.value > 0 ? `本轮已刷新 ${outboundChanged.value} 个可归属出口 · ${formatClock(outboundLastAt.value)} · 未归属 ${formatBytes(unattributedBytes.value)} 无最终出口归属，新增量无法归因` : `本轮已刷新 ${outboundChanged.value} 个出口 · ${formatClock(outboundLastAt.value)} · 只累计 Honk 出站账本的 node / builtin 行，group 行是聚合视图不重复相加`)
-const flowExitColors = computed<Record<string, string>>(() => Object.fromEntries(outboundEntries.value.map((e, i) => [e.name, colors[i] || colors[5]])))
+const flowExitColors = computed<Record<string, string>>(() => Object.fromEntries(outboundEntries.value.map((e, i) => [e.name, colors[i % colors.length]])))
 const exitAnalysis = computed(() => outboundEntries.value.map((entry, index) => {
   const health = healthNodes.value.find(n => n.name === entry.name)
   const direct = entry.kind === 'builtin' && entry.name === '直连'

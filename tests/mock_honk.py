@@ -114,6 +114,19 @@ class MockHonkState:
                 {"id": "udp-kernel", "flow_id": None, "owner_uid": None, "pname": None, "state": "unknown", "src": "192.168.100.139:5353", "src_mac": None, "dst": "8.8.8.8:53", "domain": "dns.google", "outbound": "direct", "chain": [], "chain_source": "unknown", "rule_id": None, "rule_expression": None, "rule_source": "unknown", "ingress": None, "domain_source": None, "started_at": "2026-12-20T01:52:00Z", "observed_by": "ebpf", "upload_bytes": "100", "download_bytes": "200", "upload_bytes_per_second": None, "download_bytes_per_second": None},
             ],
         }
+        if os.environ.get("HONK_MOCK_MANY_CONNECTIONS") == "1":
+            # Stress fixture shaped like a busy router: 59 sessions, many LAN devices, eight routed lanes.
+            sources = ["192.168.100.139", "2409:8a10:ac14:1be0:a854:74fc:279d:6e71", "2409:8a10:ac14:1be0:6d9b:b17d:b152:28ff", "192.168.100.182", "192.168.100.116", "192.168.100.100", "192.168.100.184", "192.168.100.188", "192.168.100.242", "10.139.63.176", "192.168.100.144"]
+            lanes = [("Emby", "Emby", 36), ("direct", "direct", 7), ("Proxy", "node-hk", 4), ("AI", "AI", 4), ("Github", "Github", 3), ("Google", "Google", 2), ("Final", "Final", 2), ("Youtube", "Youtube", 1)]
+            sessions = []
+            for route, exit_id, count in lanes:
+                for _ in range(count):
+                    index = len(sessions)
+                    src = sources[index % len(sources)] + ":" + str(40000 + index)
+                    known = route == "Emby"
+                    sessions.append({"id": f"tcp-many-{index}", "flow_id": None, "owner_uid": None, "pname": None, "state": "active", "src": src, "src_mac": None, "dst": f"198.51.100.{index % 230 + 1}:443", "domain": "emby.lan" if known else None, "outbound": route, "chain": [route, exit_id] if route != "direct" else [], "chain_source": "evaluation", "rule_id": f"r{index % 7}", "rule_expression": None, "rule_source": "kernel", "ingress": "lan", "domain_source": "tls_sni" if known else None, "started_at": "2026-12-20T01:50:00Z", "observed_by": "ebpf", "upload_bytes": str(120000 + index * 8500) if known else None, "download_bytes": str(24000000 + index * 14500000) if known else None, "upload_bytes_per_second": None, "download_bytes_per_second": None})
+            self.connections["tcp"] = sessions
+            self.connections["udp"] = []
 
     def observation(self, node_id):
         latency = self.latencies.get(node_id)

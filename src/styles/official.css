@@ -156,3 +156,39 @@ html[data-theme="light"] .hero-ping { background: var(--good); box-shadow: 0 0 0
   .flow-node small { font-size: 9px; }
   .flow-node b { font-size: 11.5px; }
 }
+
+/* Real-world scale: one self-contained streamline lane per routed exit. Many sources fan into one policy; lanes never cross. */
+.flow-lanes { display: flex; flex-direction: column; gap: 6px; padding: 2px 0; }
+.flow-lane { display: grid; grid-template-columns: minmax(124px, 1.55fr) 46px minmax(72px, .9fr) 32px minmax(72px, .9fr) auto; align-items: center; min-height: 57px; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--lane-color) 17%, var(--line-soft)); border-radius: 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--lane-color) 4%, var(--surface)), var(--surface) 58%); }
+.lane-sources { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; padding: 0 4px 3px 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.lane-source { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 4px; padding: 2px 6px; border: 1px solid var(--line-soft); border-radius: 6px; background: var(--surface); white-space: nowrap; }
+.lane-source b { color: var(--text-2); font: 10.5px var(--font-mono); font-weight: 620; overflow: hidden; text-overflow: ellipsis; }
+.lane-source small { color: var(--muted); font-size: 9px; font-weight: 650; }
+.lane-wire { display: flex; align-items: stretch; align-self: stretch; min-width: 0; color: var(--lane-color); }
+.lane-wire svg { display: block; width: 100%; height: 100%; min-height: 42px; overflow: visible; }
+.lane-stream { fill: none; stroke: currentColor; stroke-width: 4.6; stroke-opacity: .32; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.lane-pulse { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-opacity: .86; stroke-linecap: round; stroke-dasharray: 2 9; vector-effect: non-scaling-stroke; animation: flowPulse 2.4s linear infinite; }
+.lane-wire.second .lane-stream { stroke-width: 3.6; stroke-opacity: .4; }
+.lane-step { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 46px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 3px 10px -8px color-mix(in srgb, var(--text) 36%, transparent); }
+.lane-step small { display: block; color: var(--muted); font-size: 10px; line-height: 1.1; font-weight: 620; }
+.lane-step b { display: block; margin-top: 3px; color: var(--text-2); font-size: 13px; line-height: 1.15; font-weight: 720; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lane-step.route { border-color: color-mix(in srgb, var(--lane-color) 43%, var(--line)); background: color-mix(in srgb, var(--lane-color) 8%, var(--surface)); }
+.lane-step.route small { color: var(--lane-color); }
+.lane-step.exit { border-color: color-mix(in srgb, var(--lane-color) 30%, var(--line)); }
+.flow-lane .flow-amount { min-width: 50px; padding-left: 8px; }
+.flow-lane .flow-amount b { color: var(--text-2); font-size: 11.5px; }
+.flow-lane .flow-amount small { color: var(--muted); font-size: 10px; }
+.flow-lanes .flow-amount { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-width: 50px; }
+@media (max-width: 600px) {
+  .flow-lane { grid-template-columns: minmax(82px, 1.25fr) 25px minmax(56px, .85fr) 19px minmax(56px, .85fr) auto; padding: 5px 6px; gap: 0; }
+  .lane-source { padding: 2px 4px; gap: 3px; }
+  .lane-source b { font-size: 9px; }
+  .lane-source small { font-size: 8px; }
+  .lane-wire svg { min-height: 38px; }
+  .lane-step { min-height: 42px; padding: 5px 6px; }
+  .lane-step small { font-size: 9px; }
+  .lane-step b { font-size: 11px; }
+  .flow-lane .flow-amount { min-width: 36px; padding-left: 4px; }
+  .flow-lane .flow-amount b { font-size: 9px; }
+  .flow-lane .flow-amount small { font-size: 8.5px; }
+}
