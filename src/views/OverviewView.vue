@@ -419,12 +419,12 @@ watch(() => store.refreshTick, () => void loadAll())
     <section class="overview-bento overview-reimagined">
       <article class="panel panel-pad traffic-workbench">
         <div class="panel-head traffic-head">
-          <div><span class="kicker">TRAFFIC DESTINATIONS · LEDGER + LIVE</span><h2>流量去向</h2><p class="sub">左侧是 Honk 运行累计的构成，右侧是此刻正在发生的活跃连接。</p></div>
+          <div><span class="kicker">TRAFFIC DESTINATIONS</span><h2>流量去向</h2></div>
           <div class="traffic-head-tags"><span class="tag accent">累计 {{ formatBytes(outboundTotal) }}</span><span class="tag">活跃 {{ connections.length }} 条</span></div>
         </div>
         <div class="traffic-workbench-grid">
           <section class="ledger-zone">
-            <div class="zone-title"><span>累计构成</span><small>{{ outboundSubtitle }}</small></div>
+            <div class="zone-title"><span>累计构成</span></div>
             <div v-if="outboundDisplay.length" class="ledger-visual">
               <DonutChart :items="outboundDisplay.map(e => ({ name: e.name, value: e.value, color: e.color }))" :center-value="formatBytes(outboundTotal)" center-label="累计流量" />
               <div class="ledger-list">
@@ -444,14 +444,14 @@ watch(() => store.refreshTick, () => void loadAll())
             </div>
           </section>
           <section class="flow-zone">
-            <div class="zone-title"><span>活跃会话路径</span><small>来源设备 → 策略路由 → 最终出口 · 连线粗细按会话累计字节</small></div>
+            <div class="zone-title"><span>活跃会话路径</span></div>
             <FlowMap :connections="connections" :names="entityNames" :exit-colors="flowExitColors" />
           </section>
         </div>
       </article>
       <article class="panel panel-pad service-matrix-panel">
         <div class="panel-head service-head">
-          <div><span class="kicker">COMMON SERVICES · ROUTE + EXIT LATENCY</span><h2>常用服务分流与出口延迟</h2><p class="sub">对常用软件域名做 Honk 路由模拟，再关联当前所选出口节点的最近真实测速延迟；当前有活跃连接的服务会点亮 LIVE。</p></div>
+          <div><span class="kicker">COMMON SERVICES · ROUTE + EXIT LATENCY</span><h2>常用服务分流与出口延迟</h2></div>
           <div class="service-head-actions"><span class="tag accent"><i class="dot good"></i>{{ services.filter(s => s.state === 'ok').length }}/{{ services.length }} 已预检</span><button class="btn btn-sm" type="button" @click="ipModalOpen = true"><ShieldCheck :size="13" />IP 纯净度体检</button><button class="btn btn-sm" type="button" :disabled="serviceBusy" @click="runServiceChecks"><LoaderCircle v-if="serviceBusy" :size="13" class="spin" /><RefreshCw v-else :size="13" />{{ serviceBusy ? '预检中…' : '刷新预检' }}</button></div>
         </div>
         <div class="service-toolbar">
@@ -478,7 +478,7 @@ watch(() => store.refreshTick, () => void loadAll())
           </article>
         </div>
         <div v-else class="empty compact"><Search :size="24" /><strong>这个分类没有常用服务</strong></div>
-        <p class="service-disclaimer"><Info :size="12" /><span><b>口径：</b>“路由策略 / 当前出口”来自 Honk 离线 <code>routing/trace</code>，固定当前 generation 配置，不会发起真实连接；“延迟”是该出口节点最近一次真实探测的 RTT，<b>不是该软件服务器的延迟</b>，也不代表账号或地区解锁。LIVE 仅表示本机 Honk 当前有匹配域名的活跃连接。直连与阻断没有节点延迟。</span></p>
+        <p class="service-disclaimer"><Info :size="12" /><span>策略与出口来自 Honk 路由模拟；延迟为出口节点实测 RTT，<b>不是应用服务器延迟或解锁结果</b>。</span></p>
       </article>
     </section>
     <Teleport to="body">

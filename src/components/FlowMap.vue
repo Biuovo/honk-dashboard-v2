@@ -97,7 +97,7 @@ const ribbons = computed(() => flows.value.map((f, i) => {
       <g v-for="n in routes" :key="'r' + n.name" class="flow-node-group"><title>{{ n.name }} · {{ n.count }} 条会话 · {{ formatBytes(n.weight) }}</title><rect class="flow-node route-node" :x="n.x" :y="n.y" :width="n.w" :height="n.h" rx="9" :style="{ stroke: routeColor[n.name] }" /><circle :cx="n.x - 1" :cy="n.y + n.h / 2" r="2.6" :fill="routeColor[n.name]" /><circle :cx="n.x + n.w + 1" :cy="n.y + n.h / 2" r="2.6" :fill="routeColor[n.name]" /><text class="flow-node-label" :x="n.x + n.w / 2" :y="n.y + n.h / 2 + 3.6" text-anchor="middle">{{ short(n.name, 14) }}</text></g>
       <g v-for="(n, ni) in exits" :key="'e' + n.name" class="flow-node-group"><title>{{ n.name }} · {{ n.count }} 条会话 · {{ formatBytes(n.weight) }}</title><circle :cx="n.x - 1" :cy="n.y + n.h / 2" r="2.8" :fill="exitColor(n.name, ni)" /><rect class="flow-node exit-node" :x="n.x" :y="n.y" :width="n.w" :height="n.h" rx="9" :style="{ stroke: exitColor(n.name, ni) }" /><text class="flow-node-label" :x="n.x + n.w / 2" :y="n.y + n.h / 2 + 3.6" text-anchor="middle">{{ short(n.name, 15) }}</text></g>
     </svg>
-    <div class="flow-legend"><span v-for="(n, ni) in exits" :key="n.name"><i :style="{ background: exitColor(n.name, ni) }"></i>{{ n.name }} <small>{{ formatBytes(n.weight) }}</small></span><em>出口颜色与累计账本一致 · 带宽 = 会话累计字节 · 动态虚线表示流量脉动</em></div>
+    <div class="flow-legend"><span v-for="(n, ni) in exits" :key="n.name"><i :style="{ background: exitColor(n.name, ni) }"></i>{{ n.name }} <small>{{ formatBytes(n.weight) }}</small></span></div>
   </div>
   <div v-else class="empty flow-empty"><GitBranch :size="28" /><strong>当前没有活跃会话可以绘制路径</strong><span>有 TCP / UDP 连接时会实时显示 来源 → 策略 → 出口 的流量脉络。</span></div>
 </template>

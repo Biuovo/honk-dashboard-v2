@@ -11,6 +11,8 @@ import './styles/proxies.css'
 import './styles/services.css'
 import './styles/polish.css'
 import './styles/readable.css'
+import './styles/palettes.css'
+import './styles/palette-picker.css'
 
 const app = createApp(App)
 app.use(createPinia())

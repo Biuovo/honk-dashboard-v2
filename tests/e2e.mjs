@@ -131,6 +131,7 @@ try {
   assert(await evaluate(`!document.querySelector('.traffic-panel') && !document.querySelector('.resource-panel') && !document.querySelector('.health-panel')`), 'meaningless total traffic trend and oversized health panel are gone');
   await until('per-outbound five-second deltas visible inside cumulative composition', async () => (await text('.ledger-list')).includes('近 5 秒') && (await evaluate(`document.querySelectorAll('.ledger-row.changed').length`)) > 0 && (await text('.ledger-live')).includes('近 5 秒有新增'), 9000);
   assert((await text('.ledger-live')).includes('刷新于') && (await evaluate(`!!document.querySelector('.ledger-visual') && !!document.querySelector('.flow-map') && !document.querySelector('.ledger-table-wrap')`)), 'balanced traffic workbench keeps cumulative details left, live paths right and removes the duplicate full-width table');
+  assert(await evaluate(`!document.querySelector('.traffic-head .sub') && !document.querySelector('.traffic-workbench .zone-title small') && !document.querySelector('.flow-legend em')`), 'traffic workbench carries data labels and live values only, without design-explanation paragraphs');
   if (process.env.EXPECT_UNASSIGNED === '1') assert((await text('.traffic-workbench')).includes('无法归因'), 'unattributed runtime bytes stay explicit and are never assigned to an exit delta');
   assert(await evaluate(`!document.querySelector('.exit-analysis-panel') && !document.querySelector('.ai-panel') && !document.querySelector('.split-panel')`), 'duplicated exit analysis and AI-only precheck are removed from the overview');
   await until('common service routing matrix finished', async () => (await evaluate(`document.querySelectorAll('.service-card.state-ok').length`)) === 15, 15000);
@@ -141,7 +142,7 @@ try {
   assert((await text('.service-grid')).includes('ChatGPT') && (await text('.service-grid')).includes('Claude') && (await text('.service-grid')).includes('Gemini'), 'common services can be filtered by category');
   await evaluate(`Array.from(document.querySelectorAll('.service-cats button')).find(b => b.textContent.trim().startsWith('全部')).click()`);
   await until('all common services restored', async () => (await evaluate(`document.querySelectorAll('.service-card').length`)) === 15, 3000);
-  assert((await text('.service-disclaimer')).includes('不是该软件服务器的延迟') && (await text('.service-disclaimer')).includes('不会发起真实连接'), 'service matrix honestly distinguishes exit-node RTT from application latency and routing simulation from live requests');
+  assert((await text('.service-disclaimer')).includes('不是应用服务器延迟或解锁结果') && !(await evaluate(`!!document.querySelector('.service-head .sub')`)), 'service matrix keeps one concise caveat and no explanatory subtitle');
   const fontPx = async (selector) => Number(await evaluate(`parseFloat(getComputedStyle(document.querySelector(${JSON.stringify(selector)})).fontSize)`));
   assert((await fontPx('.ledger-row .out-name')) >= 12 && (await fontPx('.ledger-reconcile span')) >= 11 && (await fontPx('.flow-node-label')) >= 15 && (await fontPx('.service-name b')) >= 14 && (await fontPx('.service-policy .outbound-badge')) >= 11 && (await fontPx('.service-lat strong')) >= 18 && (await fontPx('.hero-chips span')) >= 11, 'readable typography guard: body labels and key figures use the larger compact-overview scale');
   assert((await evaluate(`document.querySelector('.service-card').getBoundingClientRect().height`)) <= 150 && (await evaluate(`document.querySelector('.traffic-workbench').getBoundingClientRect().height`)) <= 440 && (await evaluate(`document.querySelector('.hero-v2').getBoundingClientRect().height`)) <= 155, 'readable typography guard: larger text stays inside compact cards and status band');
@@ -208,6 +209,16 @@ try {
   await until('settings general loaded', () => visible('.appearance-panel'));
   assert((await evaluate(`document.querySelectorAll('.theme-card').length`)) === 3, 'settings offers system, light and dark appearance modes');
   assert(!(await evaluate(`!!document.querySelector('.adapter-settings-card')`)), 'adapter settings are removed together with the network module');
+  assert((await evaluate(`document.querySelectorAll('.palette-choice').length`)) === 7, 'settings offers seven official doona-inspired palette families');
+  const paletteExpect = [['rose-pine', '#286983'], ['catppuccin', '#1e66f5'], ['nord', '#5e81ac'], ['arco', '#165dff'], ['semi', '#0064fa'], ['antd', '#1677ff'], ['kary', '#3778b7']];
+  for (let i = 0; i < paletteExpect.length; i += 1) {
+    await evaluate(`document.querySelectorAll('.palette-choice')[${i}].click()`); await sleep(140);
+    const applied = await evaluate(`({ id: document.documentElement.dataset.palette, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase() })`);
+    assert(applied.id === paletteExpect[i][0] && applied.accent === paletteExpect[i][1], `palette ${paletteExpect[i][0]} applies its own official accent (${JSON.stringify(applied)})`);
+    if (applied.id === 'nord') await screenshot('09p-settings-nord-light.png');
+    if (applied.id === 'catppuccin') await screenshot('09q-settings-catppuccin-light.png');
+  }
+  await evaluate(`document.querySelectorAll('.palette-choice')[0].click()`); await sleep(140);
   await sleep(250); await screenshot('09-settings-general-light.png');
   await evaluate(`Array.from(document.querySelectorAll('.settings-tabs button')).find(b => b.textContent.includes('订阅管理')).click()`);
   await until('providers loaded', async () => (await text('.providers-panel')).includes('airport'));
@@ -226,6 +237,12 @@ try {
 
   // Mobile layout in light mode.
   await evaluate(`document.querySelector('.rail-item[data-nav="settings"]').click()`); await sleep(250);
+  await evaluate(`document.querySelectorAll('.palette-choice')[2].click()`); await sleep(180);
+  const darkNord = await evaluate(`({ id: document.documentElement.dataset.palette, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase(), bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase() })`);
+  assert(darkNord.id === 'nord' && darkNord.accent === '#81a1c1' && darkNord.bg === '#2e3440', `dark Nord palette applies official dark tokens (${JSON.stringify(darkNord)})`);
+  await evaluate(`location.hash = '#/overview'`); await until('dark Nord overview rendered', async () => (await text('.hero-title-row h2')) === '运行中'); await sleep(400); await screenshot('10b-overview-nord-dark.png');
+  await evaluate(`document.querySelector('.rail-item[data-nav="settings"]').click()`); await until('settings reopened for light restore', () => visible('.appearance-panel')); await sleep(150);
+  await evaluate(`document.querySelectorAll('.palette-choice')[0].click()`); await sleep(150);
   await evaluate(`Array.from(document.querySelectorAll('.theme-card')).find(b => b.textContent.includes('浅色')).click()`); await until('light restored', async () => (await evaluate(`document.documentElement.dataset.theme`)) === 'light');
   await setViewport(390, 844);
   await evaluate(`location.hash = '#/overview'`); await until('mobile overview rendered', async () => (await text('.hero-title-row h2')) === '运行中'); await sleep(450);

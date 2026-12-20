@@ -3,6 +3,16 @@ import { defineStore } from 'pinia'
 import { api, ApiError, getToken, setToken, THEME_KEY } from '../api/client'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
+export const PALETTES = [
+  { id: 'rose-pine', label: 'Rosé Pine', light: 'Dawn', dark: 'Moon' },
+  { id: 'catppuccin', label: 'Catppuccin', light: 'Latte', dark: 'Mocha' },
+  { id: 'nord', label: 'Nord', light: 'Snow Storm', dark: 'Polar Night' },
+  { id: 'arco', label: 'Arco Design', light: 'Light', dark: 'Dark' },
+  { id: 'semi', label: 'Semi Design', light: 'Light', dark: 'Dark' },
+  { id: 'antd', label: 'Ant Design', light: 'Light', dark: 'Dark' },
+  { id: 'kary', label: 'Kary', light: 'Light', dark: 'Dark' },
+] as const
+export type PaletteId = typeof PALETTES[number]['id']
 export type ToastKind = 'ok' | 'error' | 'info'
 export interface ToastItem { id: number; text: string; kind: ToastKind }
 
@@ -13,6 +23,10 @@ function initialTheme(): ThemeMode {
     const saved = localStorage.getItem(THEME_KEY)
     return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system'
   } catch { return 'system' }
+}
+const PALETTE_KEY = 'honkDash.palette.v1'
+function initialPalette(): PaletteId {
+  try { const saved = localStorage.getItem(PALETTE_KEY); return PALETTES.some(p => p.id === saved) ? saved as PaletteId : 'rose-pine' } catch { return 'rose-pine' }
 }
 
 export const useAppStore = defineStore('app', () => {
@@ -25,6 +39,7 @@ export const useAppStore = defineStore('app', () => {
   const runtime = ref<any>(null)
   const refreshTick = ref(0)
   const themeMode = ref<ThemeMode>(initialTheme())
+  const palette = ref<PaletteId>(initialPalette())
   const systemDark = ref(Boolean(media?.matches))
   const toasts = ref<ToastItem[]>([])
   let toastSeq = 0
@@ -43,9 +58,10 @@ export const useAppStore = defineStore('app', () => {
     const root = document.documentElement
     root.dataset.theme = resolvedTheme.value
     root.dataset.themeMode = themeMode.value
+    root.dataset.palette = palette.value
     root.style.colorScheme = resolvedTheme.value
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', resolvedTheme.value === 'dark' ? '#0b0d17' : '#f4f5fb')
+    if (meta) { const bg = getComputedStyle(root).getPropertyValue('--bg').trim(); meta.setAttribute('content', bg || (resolvedTheme.value === 'dark' ? '#191724' : '#faf4ed')) }
   }
 
   function setTheme(mode: ThemeMode) {
@@ -56,6 +72,12 @@ export const useAppStore = defineStore('app', () => {
 
   function cycleTheme() {
     setTheme(themeMode.value === 'system' ? 'light' : themeMode.value === 'light' ? 'dark' : 'system')
+  }
+  function setPalette(id: PaletteId) {
+    if (!PALETTES.some(p => p.id === id)) return
+    palette.value = id
+    try { localStorage.setItem(PALETTE_KEY, id) } catch { /* ignore */ }
+    applyTheme()
   }
 
   function toast(text: string, kind: ToastKind = 'info', ms = 3600) {
@@ -122,5 +144,6 @@ export const useAppStore = defineStore('app', () => {
   }
 
   watch(resolvedTheme, applyTheme)
-  return { token, ready, loading, discovery, capabilities, version, runtime, refreshTick, themeMode, resolvedTheme, toasts, authenticated, resources, engineVersion, can, setTheme, cycleTheme, applyTheme, toast, dismissToast, requestRefresh, boot, login, logout, loadCore }
+  watch(palette, applyTheme)
+  return { token, ready, loading, discovery, capabilities, version, runtime, refreshTick, themeMode, palette, resolvedTheme, toasts, authenticated, resources, engineVersion, can, setTheme, setPalette, cycleTheme, applyTheme, toast, dismissToast, requestRefresh, boot, login, logout, loadCore }
 })

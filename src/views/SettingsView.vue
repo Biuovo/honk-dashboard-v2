@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Activity, BadgeCheck, Cable, Check, CircleAlert, CircleHelp, CloudDownload, Code2, Database, FileCode2, Globe, Info, Laptop, LoaderCircle, Monitor, Moon, Palette, RefreshCw, Save, Server, Settings2, ShieldCheck, Sun, Terminal, Wifi, X } from 'lucide-vue-next'
 import { api, apiGet, clashBase, clashGet, CLASH_BASE_KEY, errorText, failureText, getToken, newIdempotencyKey } from '../api/client'
-import { useAppStore, type ThemeMode } from '../stores/app'
+import { PALETTES, useAppStore, type ThemeMode } from '../stores/app'
 import { formatBytes, formatClock, formatDate, formatDuration, safeJson } from '../utils/format'
 import ConfigEditor from '../components/ConfigEditor.vue'
 
@@ -97,8 +97,10 @@ watch(tab, () => { if (tab.value === 'runtime' && !runtimeSettings.value) void l
 
     <template v-if="tab === 'general'">
       <section class="panel panel-pad appearance-panel">
-        <div class="panel-head"><div><span class="kicker">APPEARANCE</span><h2>界面主题</h2><p class="sub">浅色与深色使用同一套靛蓝设计语言，可跟随系统自动切换。</p></div><span class="pill"><Palette :size="12" />当前：{{ store.resolvedTheme === 'dark' ? '深色' : '浅色' }}</span></div>
+        <div class="panel-head"><div><span class="kicker">APPEARANCE</span><h2>界面主题</h2><p class="sub">配色取自 Honk doona 官方主题；明暗可跟随系统，配色独立保存。</p></div><span class="pill"><Palette :size="12" />{{ PALETTES.find(p => p.id === store.palette)?.label }} · {{ store.resolvedTheme === 'dark' ? '深色' : '浅色' }}</span></div>
         <div class="theme-options"><button v-for="opt in themeOptions" :key="opt.id" type="button" class="theme-card" :class="{ selected: store.themeMode === opt.id }" @click="store.setTheme(opt.id)"><span class="theme-preview" :class="opt.id"><i></i><i></i><i></i></span><span class="theme-text"><component :is="opt.icon" :size="16" /><b>{{ opt.label }}</b><small>{{ opt.note }}</small></span><span v-if="store.themeMode === opt.id" class="theme-check"><Check :size="13" :stroke-width="3" /></span></button></div>
+        <div class="palette-picker-head"><span>配色方案</span><small>共 {{ PALETTES.length }} 套 · 切换后立即应用到全站</small></div>
+        <div class="palette-picker"><button v-for="item in PALETTES" :key="item.id" type="button" class="palette-choice" :class="{ selected: store.palette === item.id }" @click="store.setPalette(item.id)"><span class="palette-swatch" :data-palette-preview="item.id"><i></i><i></i><i></i><i></i><i></i></span><span class="palette-choice-copy"><b>{{ item.label }}</b><small>{{ store.resolvedTheme === 'dark' ? item.dark : item.light }}</small></span><span v-if="store.palette === item.id" class="palette-picked"><Check :size="11" :stroke-width="3" /></span></button></div>
       </section>
 
       <div class="settings-two-col">

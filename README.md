@@ -2,7 +2,7 @@
 
 给 OpenWrt + Honk 用的完整版现代管理面板。Vue 3 + TypeScript + Vite，构建后是纯静态文件，由 Honk 在原来的 `:9099/ui/` 提供，路由器上不需要 Node、Python 或额外端口。
 
-界面采用 Honk 的 doona 默认 Rosé Pine 色系启发的新配色：浅色 Dawn 暖纸底、深色 Moon 深梅底，松青、鸢尾紫、金、玫瑰与泡沫蓝用于数据区分；支持跟随系统、浅色、深色三档。主要功能：
+配色系统参考 Honk 官方 doona 的主题族，在「设置 → 外观与连接」提供 7 套可持久化方案：Rosé Pine（默认）、Catppuccin、Nord、Arco Design、Semi Design、Ant Design、Kary；每套都有相应的浅色与深色色板，跟随系统/浅色/深色切换独立生效。主要功能：
 
 - 总览：实时速率与内存；均衡的「流量去向」工作台（左侧累计构成与各路由出口近 5 秒新增，右侧活跃会话路径）；「常用服务分流与出口延迟」矩阵覆盖 ChatGPT、Claude、Gemini、Google、GitHub、YouTube、Netflix、TikTok、哔哩哔哩、Spotify、Telegram、Discord、X、微信、Steam，按分类筛选，显示路由策略、当前出口、该出口节点最近实测延迟与 LIVE 活跃标记
 - 代理与节点：策略组改为路由甲板（当前出口聚光卡 + 带地区旗帜/协议图标/延迟的候选路径卡），自动策略组、固定/恢复、原生一键测速；节点卡片显示真实地区旗帜、协议图标、链路质量条、来源标签、所属策略组与真实延迟观测
@@ -57,4 +57,4 @@ pnpm build    # 产物在 dist/
 
 MIT License。
 
-节点地区旗帜来自 [flag-icons](https://github.com/lipis/flag-icons)（MIT），常见服务图标来自 [Simple Icons](https://github.com/simple-icons/simple-icons)（CC0），全部本地打包；ChatGPT 使用自绘「AI」字标。配色参考 doona 的 Rosé Pine Dawn/Moon，不包含 doona 源代码。
+节点地区旗帜来自 [flag-icons](https://github.com/lipis/flag-icons)（MIT），常见服务图标来自 [Simple Icons](https://github.com/simple-icons/simple-icons)（CC0），全部本地打包；ChatGPT 使用自绘「AI」字标。配色色值参考 [doona](https://github.com/Zakkaus/doona) 的官方色板，仅映射颜色 token，不包含其源代码。
