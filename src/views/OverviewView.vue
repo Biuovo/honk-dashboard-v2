@@ -28,6 +28,7 @@ const outboundLive = ref(false)
 const outboundEntries = ref<{ name: string; value: number }[]>([])
 const outboundRecent = ref<Record<string, number>>({})
 const outboundSince = ref<string | null>(null)
+const outboundLastAt = ref(0)
 const prevOutbounds = new Map<string, number>()
 let prevAt = 0
 let prevSet = false
@@ -105,8 +106,9 @@ async function loadOutbounds() {
       for (const [key, entry] of flowSamples) { if (!seen.has(key)) { entry.samples.push(0); if (entry.samples.length > 12) entry.samples.shift() } }
       outboundLive.value = true
       const recent: Record<string, number> = {}
-      for (const entry of flowSamples.values()) { const delta = entry.samples[entry.samples.length - 1] || 0; if (delta > 0) recent[entry.name] = (recent[entry.name] || 0) + delta / 5 }
+      for (const entry of flowSamples.values()) { const delta = entry.samples[entry.samples.length - 1] || 0; if (delta > 0) recent[entry.name] = (recent[entry.name] || 0) + delta }
       outboundRecent.value = recent
+      outboundLastAt.value = now
     }
     prevOutbounds.clear(); for (const row of rows) prevOutbounds.set(`${row.kind}\0${row.name || ''}`, bytesOf(row))
     prevAt = now; prevSet = true
@@ -148,14 +150,16 @@ const historyCount = computed(() => historySamples.value.length)
 const lastHistory = computed(() => historySamples.value[historySamples.value.length - 1] || null)
 const outboundTotal = computed(() => outboundEntries.value.reduce((s, e) => s + e.value, 0))
 const outboundDisplay = computed(() => {
-  const entries = outboundEntries.value.slice(0, 5).map((e, i) => ({ ...e, color: colors[i] }))
-  if (outboundEntries.value.length > 5) entries.push({ name: `其他 ${outboundEntries.value.length - 5} 个`, value: outboundEntries.value.slice(5).reduce((s, e) => s + e.value, 0), color: colors[5] })
+  const entries = outboundEntries.value.slice(0, 5).map((e, i) => ({ ...e, color: colors[i], recent: outboundLive.value ? (outboundRecent.value[e.name] || 0) : null as number | null }))
+  if (outboundEntries.value.length > 5) {
+    const rest = outboundEntries.value.slice(5)
+    entries.push({ name: `其他 ${rest.length} 个`, value: rest.reduce((s, e) => s + e.value, 0), color: colors[5], recent: outboundLive.value ? rest.reduce((s, e) => s + (outboundRecent.value[e.name] || 0), 0) : null })
+  }
   return entries
 })
 const outboundLabel = computed(() => '累计流量')
-const outboundSubtitle = computed(() => outboundSince.value ? `自 ${formatDate(outboundSince.value)} 起按最终出口累计 · 每 5 秒更新` : '自 Honk 计数起点累计 · 每 5 秒更新')
-const outboundNameList = computed(() => outboundEntries.value.map(e => e.name))
-function recentRate(name: string): string { const rate = outboundRecent.value[name]; return rate && rate > 0 ? `+${formatRate(rate)}` : '' }
+const outboundSubtitle = computed(() => outboundSince.value ? `累计起点 ${formatDate(outboundSince.value)} · 账本每 5 秒增量对比` : '自 Honk 计数起点累计 · 账本每 5 秒增量对比')
+const outboundChanged = computed(() => outboundDisplay.value.filter(item => (item.recent || 0) > 0).length)
 const healthNodes = computed(() => nodes.value.map(node => {
   const rows = Array.isArray(node.health) ? node.health.slice() : []
   rows.sort((a: any, b: any) => (Date.parse(b.observed_at || '') || 0) - (Date.parse(a.observed_at || '') || 0))
@@ -262,14 +266,21 @@ watch(() => store.refreshTick, () => void loadAll())
       </article>
 
       <article class="panel panel-pad outbound-panel">
-        <div class="panel-head"><div><span class="kicker">OUTBOUND SHARE</span><h2>出站流量分布</h2><p class="sub">{{ outboundSubtitle }}</p></div><span class="tag accent">{{ outboundLabel }}</span></div>
+        <div class="panel-head"><div><span class="kicker">OUTBOUND LEDGER</span><h2>出站流量分布</h2><p class="sub">{{ outboundSubtitle }}</p></div><span class="tag accent">{{ outboundLabel }}</span></div>
         <div v-if="outboundDisplay.length" class="outbound-body">
           <DonutChart :items="outboundDisplay.map(e => ({ name: e.name, value: e.value, color: e.color }))" :center-value="formatBytes(outboundTotal)" :center-label="outboundLabel" />
-          <div class="outbound-legend">
-            <div v-for="item in outboundDisplay" :key="item.name"><span><i :style="{ background: item.color }"></i>{{ item.name }}</span><b>{{ formatBytes(item.value) }}<em v-if="recentRate(item.name) && item.name !== '其他' && !item.name.startsWith('其他')" class="out-recent">{{ recentRate(item.name) }}</em></b><small>{{ outboundTotal > 0 ? (item.value / outboundTotal * 100).toFixed(1) : '0.0' }}%</small></div>
+          <div class="outbound-table">
+            <div class="outbound-thead"><span>最终出口</span><span>累计</span><span>占比</span><span>近 5 秒新增</span></div>
+            <div v-for="item in outboundDisplay" :key="item.name" class="outbound-trow" :class="{ changed: (item.recent || 0) > 0 }">
+              <span class="out-name"><i :style="{ background: item.color }"></i>{{ item.name }}</span>
+              <b>{{ formatBytes(item.value) }}</b>
+              <small>{{ outboundTotal > 0 ? (item.value / outboundTotal * 100).toFixed(1) : '0.0' }}%</small>
+              <em class="out-delta"><template v-if="item.recent === null">采样中…</template><template v-else-if="item.recent > 0"><i></i>+{{ formatBytes(item.recent) }}</template><template v-else>—</template></em>
+            </div>
           </div>
         </div>
         <div v-else class="empty"><Network :size="24" /><strong>还没有累计出站流量</strong><span>产生业务流量后，会按最终节点与直连累计并保留。</span></div>
+        <div v-if="outboundLive && outboundDisplay.length" class="outbound-foot"><span class="dot good"></span>{{ outboundChanged ? `${outboundChanged} 个出口在最近 5 秒有新增` : '最近 5 秒没有新增流量，累计仍保留' }} · 刷新于 {{ formatClock(outboundLastAt) }}</div>
       </article>
 
       <article class="panel panel-pad flow-panel">

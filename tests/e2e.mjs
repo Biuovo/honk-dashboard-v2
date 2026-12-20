@@ -129,6 +129,8 @@ try {
   assert((await text('.hero-chips')).includes('节点健康 2/3'), 'node health is compacted into a single status chip instead of a large overview panel');
   await until('cumulative outbound ledger rendered', async () => (await text('.outbound-panel')).includes('累计流量') && (await text('.outbound-panel')).includes('GB'), 10000);
   assert(!(await text('.outbound-panel')).includes('滚动近') && await evaluate(`!document.querySelector('.health-panel')`), 'outbound distribution stays visible as cumulative ledger; oversized health panel is gone');
+  await until('per-outbound five-second deltas visible', async () => (await text('.outbound-panel')).includes('近 5 秒新增') && (await evaluate(`document.querySelectorAll('.outbound-trow.changed').length`)) > 0, 9000);
+  assert((await text('.outbound-foot')).includes('最近 5 秒有新增') && (await text('.outbound-foot')).includes('刷新于'), 'cumulative ledger explicitly highlights which final outbounds gained bytes in the last five seconds');
   await screenshot('01-overview-light.png');
   await evaluate(`window.scrollTo(0, 520)`); await sleep(350); await screenshot('02-overview-insights-light.png'); await evaluate(`window.scrollTo(0, 0)`);
 
@@ -162,12 +164,7 @@ try {
   await evaluate(`document.querySelector('.dns-tabs button:nth-child(2)').click()`); await until('DNS cache table loaded', async () => (await evaluate(`document.querySelectorAll('.cache-toolbar ~ .table-scroll tbody tr, .dns-view .table-scroll tbody tr').length`)) >= 3); await sleep(250); await screenshot('06b-dns-cache-light.png');
   await evaluate(`document.querySelector('.dns-tabs button:nth-child(3)').click()`); await until('DNS log records loaded', async () => (await evaluate(`document.querySelectorAll('.dns-log-row').length`)) >= 4); await sleep(250); await screenshot('06c-dns-log-light.png');
 
-  await evaluate(`document.querySelector('.rail-item[data-nav="network"]').click()`);
-  await until('datapath and system adapter panels loaded', async () => (await text('.network-view')).includes('ebpf') && (await text('.network-view')).includes('openwrt-router'), 12000);
-  assert((await text('.network-view')).includes('Honk 内核数据') && (await text('.network-view')).includes('系统数据'), 'Honk datapath and OpenWrt system data are visibly separated');
-  assert((await evaluate(`document.querySelectorAll('.cpu-core').length`)) === 8, 'system panel renders per-core CPU samples from adapter');
-  await sleep(300); await screenshot('07-network-light.png');
-  await evaluate(`window.scrollTo(0, 560)`); await sleep(250); await screenshot('07b-network-system-light.png'); await evaluate(`window.scrollTo(0, 0)`);
+  assert(!(await evaluate(`!!document.querySelector('[data-nav="network"]')`)), 'network/system module is removed from navigation');
 
   await evaluate(`document.querySelector('.rail-item[data-nav="logs"]').click()`);
   await until('SSE log lines received', async () => (await evaluate(`document.querySelectorAll('.log-line').length`)) >= 6, 12000);
@@ -177,9 +174,7 @@ try {
   await evaluate(`document.querySelector('.rail-item[data-nav="settings"]').click()`);
   await until('settings general loaded', () => visible('.appearance-panel'));
   assert((await evaluate(`document.querySelectorAll('.theme-card').length`)) === 3, 'settings offers system, light and dark appearance modes');
-  assert((await text('.adapter-settings-card')).includes('不携带 Honk 会话令牌') && (await text('.adapter-settings-card')).includes('/cgi-bin/honk-sysinfo'), 'settings exposes a token-free optional OpenWrt adapter endpoint');
-  await evaluate(`document.querySelector('.adapter-settings-card .btn-primary').click()`);
-  await until('system adapter probe succeeds', async () => (await text('.adapter-settings-card')).includes('已连接 · openwrt-router'), 8000);
+  assert(!(await evaluate(`!!document.querySelector('.adapter-settings-card')`)), 'adapter settings are removed together with the network module');
   await sleep(250); await screenshot('09-settings-general-light.png');
   await evaluate(`Array.from(document.querySelectorAll('.settings-tabs button')).find(b => b.textContent.includes('订阅管理')).click()`);
   await until('providers loaded', async () => (await text('.providers-panel')).includes('airport'));
@@ -195,7 +190,6 @@ try {
   await until('dark overview rendered', async () => (await text('.hero-title-row h2')) === '运行中');
   await clearToasts(); await sleep(500); await screenshot('10-overview-dark.png');
   await evaluate(`document.querySelector('.rail-item[data-nav="proxies"]').click()`); await until('dark proxies rendered', async () => (await evaluate(`document.querySelectorAll('.group-v2').length`)) === 2); await sleep(350); await screenshot('11-proxies-dark.png');
-  await evaluate(`document.querySelector('.rail-item[data-nav="network"]').click()`); await until('dark network rendered', async () => (await text('.network-view')).includes('openwrt-router')); await sleep(350); await screenshot('12-network-dark.png');
 
   // Mobile layout in light mode.
   await evaluate(`document.querySelector('.rail-item[data-nav="settings"]').click()`); await sleep(250);

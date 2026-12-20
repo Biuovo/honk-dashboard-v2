@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { Activity, Cable, Globe, LayoutDashboard, ListFilter, LogOut, Monitor, Moon, Network, RefreshCw, ScrollText, Settings, Sun, Waypoints } from 'lucide-vue-next'
+import { Activity, Globe, LayoutDashboard, ListFilter, LogOut, Monitor, Moon, Network, RefreshCw, ScrollText, Settings, Sun, Waypoints } from 'lucide-vue-next'
 import { useAppStore } from '../stores/app'
 
 const store = useAppStore()
@@ -13,7 +13,6 @@ const nav = [
   { id: 'connections', label: '实时连接', short: '连接', icon: Waypoints, group: '监控' },
   { id: 'rules', label: '路由规则', short: '规则', icon: ListFilter, group: '网络' },
   { id: 'dns', label: 'DNS', short: 'DNS', icon: Globe, group: '网络' },
-  { id: 'network', label: '网络与系统', short: '网络', icon: Cable, group: '网络' },
   { id: 'logs', label: '运行日志', short: '日志', icon: ScrollText, group: '系统' },
   { id: 'settings', label: '设置与维护', short: '设置', icon: Settings, group: '系统' },
 ]
