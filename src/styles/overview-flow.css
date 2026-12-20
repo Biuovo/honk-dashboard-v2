@@ -15,23 +15,24 @@
 .live-flow-title > small { color: var(--muted); font-size: 11.5px; font-weight: 560; }
 
 /* Airy full-width measured Bezier streamlines */
-.traffic-workbench .flow-canvas { grid-template-columns: minmax(0, 1.16fr) 68px minmax(0, .86fr) 68px minmax(0, .86fr); align-items: stretch; min-height: 250px; padding: 8px 3px 7px; }
+.traffic-workbench .flow-canvas { grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr); align-items: stretch; min-height: 250px; padding: 8px 3px 7px; }
 .traffic-workbench .flow-column { gap: 10px; }
 .traffic-workbench .flow-node { min-height: 53px; padding: 8px 12px; border-radius: 12px; box-shadow: none; }
 .traffic-workbench .flow-node small { font-size: 10.5px; }
 .traffic-workbench .flow-node b { margin-top: 4px; font-size: 13.5px; }
+.traffic-workbench .flow-node.exit-node { border-color: color-mix(in srgb, var(--node-accent, var(--chart-1)) 34%, var(--line)); background: color-mix(in srgb, var(--node-accent, var(--chart-1)) 6%, var(--surface)); }
+.traffic-workbench .flow-node.exit-node .policy-note { color: var(--node-accent, var(--accent)); font-weight: 690; }
 .traffic-workbench .flow-empty { min-height: 250px; }
 
-/* Dense mode for busy routers: more compact nodes, every source / route / exit still present and measured. */
-.traffic-workbench .flow-canvas.dense { grid-template-columns: minmax(0, 1.22fr) 62px minmax(0, .84fr) 62px minmax(0, .84fr); min-height: 300px; padding-top: 6px; padding-bottom: 6px; }
+/* Dense mode for busy routers: more compact nodes, every source and final exit still present and measured. */
+.traffic-workbench .flow-canvas.dense { grid-template-columns: minmax(0, 1fr) 88px minmax(0, 1fr); min-height: 300px; padding-top: 6px; padding-bottom: 6px; }
 .traffic-workbench .flow-canvas.dense .flow-column { gap: 6px; }
 .traffic-workbench .flow-canvas.dense .flow-node { min-height: 36px; padding: 4px 11px; border-radius: 9px; }
 .traffic-workbench .flow-canvas.dense .flow-node small { font-size: 8.5px; line-height: 1; }
 .traffic-workbench .flow-canvas.dense .flow-node b { margin-top: 2px; font-size: 11.5px; line-height: 1.15; }
 
 html[data-palette="cloud"] .traffic-workbench .flow-canvas .flow-node { box-shadow: none; }
-html[data-palette="cloud"] .traffic-workbench .flow-canvas .flow-node.route-node { background: color-mix(in srgb, var(--node-accent) 8%, var(--surface)); }
-html[data-palette="cloud"] .traffic-workbench .flow-canvas .flow-node.exit-node { background: color-mix(in srgb, var(--panel-exit, var(--chart-2)) 6%, var(--surface)); }
+html[data-palette="cloud"] .traffic-workbench .flow-canvas .flow-node.exit-node { background: color-mix(in srgb, var(--node-accent, var(--chart-1)) 6%, var(--surface)); }
 
 @media (max-width: 760px) {
   .traffic-workbench .ledger-only .ledger-zone { padding: 12px 12px 11px; }
@@ -40,7 +41,7 @@ html[data-palette="cloud"] .traffic-workbench .flow-canvas .flow-node.exit-node 
   .flow-zone.live-flow-zone { padding: 12px 10px 10px; }
   .live-flow-title { padding: 0 3px; }
   .traffic-workbench .flow-canvas,
-  .traffic-workbench .flow-canvas.dense { grid-template-columns: minmax(0, 1.13fr) 24px minmax(0, .86fr) 24px minmax(0, .86fr); min-height: 232px; padding: 6px 0 5px; }
+  .traffic-workbench .flow-canvas.dense { grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr); min-height: 232px; padding: 6px 0 5px; }
   .traffic-workbench .flow-column { gap: 7px; }
   .traffic-workbench .flow-node,
   .traffic-workbench .flow-canvas.dense .flow-node { min-height: 44px; padding: 5px 7px; border-radius: 9px; }
